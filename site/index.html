@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vesper - планировщик прокачки для Genshin Impact</title>
+  <meta name="description" content="Бесплатная программа для Windows: считает материалы на уровни, возвышения и таланты, делит склад между персонажами по приоритету, докрафчивает недостающее и показывает, что ещё фармить.">
+  <meta name="theme-color" content="#0f1117">
+  <link rel="canonical" href="https://sagdeap.github.io/vesper/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Vesper">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:url" content="https://sagdeap.github.io/vesper/">
+  <meta property="og:title" content="Vesper - планировщик прокачки для Genshin Impact">
+  <meta property="og:description" content="Считает материалы, делит склад между персонажами по приоритету, докрафчивает недостающее и подсказывает, что фармить. Бесплатно, для Windows.">
+  <meta property="og:image" content="https://sagdeap.github.io/vesper/og.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Логотип Vesper и окно программы с распределением материалов">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght,SHRP@300..800,0..100&display=swap">
+  <link rel="preconnect" href="https://api.github.com" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="main.js" defer></script>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Vesper",
+    "description": "Планировщик прокачки для Genshin Impact",
+    "operatingSystem": "Windows 10, Windows 11",
+    "applicationCategory": "GameApplication",
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://sagdeap.github.io/vesper/",
+    "downloadUrl": "https://github.com/SagDeap/vesper/releases/latest",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "RUB" }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">К содержанию</a>
+
+  <nav class="nav" aria-label="Главное меню">
+    <div class="wrap nav-inner">
+      <a class="nav-brand" href="#top">
+        <img src="favicon.svg" alt="" width="28" height="28">
+        <span>Vesper</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="#idea">Как это работает</a></li>
+        <li><a href="#features">Возможности</a></li>
+        <li><a href="#screens">Скриншоты</a></li>
+        <li><a href="#faq">Вопросы</a></li>
+      </ul>
+      <a class="nav-gh" href="https://github.com/SagDeap/vesper" aria-label="Vesper на GitHub">
+        <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      </a>
+      <a class="nav-dl" href="https://github.com/SagDeap/vesper/releases/latest" data-asset="setup">Скачать</a>
+    </div>
+  </nav>
+
+  <header class="hero" id="top">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <h1 class="wordmark">
+          <img class="wordmark-logo" src="favicon.svg" alt="" width="88" height="88">
+          <span>Vesper</span>
+        </h1>
+        <p class="tagline">Планировщик прокачки для Genshin Impact</p>
+        <p class="lead">Выбираете персонажей и оружие, вводите или импортируете свой склад, а программа показывает,
+          кому чего хватает, что можно докрафтить и что ещё придётся фармить.</p>
+
+        <div class="download" id="download">
+          <div class="download-buttons">
+            <a class="btn btn-primary" href="https://github.com/SagDeap/vesper/releases/latest" data-asset="setup">
+              <svg class="btn-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="btn-text">
+                <span class="btn-label">Скачать для Windows</span>
+                <span class="btn-sub" data-sub="setup">Установщик</span>
+              </span>
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/SagDeap/vesper/releases/latest" data-asset="portable">
+              <span class="btn-text">
+                <span class="btn-label">Портативная версия</span>
+                <span class="btn-sub" data-sub="portable">Без установки</span>
+              </span>
+            </a>
+          </div>
+          <p class="download-meta" data-release>Windows 10 и 11, 64 бит. Бесплатно, с открытым кодом.</p>
+          <p class="not-windows" hidden></p>
+          <p class="smartscreen">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.3-3 7.9-7 9.5-4-1.6-7-5.2-7-9.5V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 8.5v4.5M12 16h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span>Программа пока не подписана, поэтому Windows может её придержать. Нажмите <b>«Подробнее»</b>,
+              потом <b>«Выполнить в любом случае»</b>. <a href="#faq-smartscreen">Почему так</a></span>
+          </p>
+        </div>
+      </div>
+
+      <div class="hero-shot">
+        <img src="img/allocation.webp"
+             srcset="img/allocation-800.webp 800w, img/allocation.webp 1400w"
+             sizes="(min-width: 1000px) 820px, 140vw"
+             width="1400" height="984" fetchpriority="high"
+             alt="Окно Vesper, экран «Распределение»: материалы Царицы с отметками, чего хватает и чего нет, справа список крафтов">
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="section" id="idea" aria-labelledby="idea-title">
+      <div class="wrap idea-grid">
+        <div class="idea-copy">
+          <h2 class="h2" id="idea-title">Склад делится по очереди</h2>
+          <p>Порядок карточек в плане и есть приоритет. Первый в списке забирает со склада всё, что ему нужно,
+            остаток уходит следующему.</p>
+          <p>Если материала не хватает, Vesper пробует скрафтить его из младших ступеней той же цепочки, три к одному.
+            Сразу видно, кого вы закроете полностью, а под кого придётся фармить.</p>
+          <p class="idea-hint">Пример на одном материале, числа условные. Подвигайте склад, выключите алхимию
+            или поднимите кого-нибудь выше.</p>
+        </div>
+
+        <div class="demo" id="demo">
+          <div class="demo-controls">
+            <div class="demo-stock">
+              <label for="demo-stock">На складе</label>
+              <output id="demo-stock-out" for="demo-stock">45</output>
+              <input type="range" id="demo-stock" min="0" max="100" step="1" value="45">
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="demo-alchemy" checked>
+              <span class="switch-track" aria-hidden="true"></span>
+              <span>Алхимия 3 → 1</span>
+            </label>
+            <p class="demo-reserve">Ещё 27 штук ступенью ниже, из них выйдет 9.</p>
+          </div>
+
+          <ol class="demo-list" id="demo-list">
+            <li class="demo-row" data-name="Царица" data-need="40"></li>
+            <li class="demo-row" data-name="Ситлали" data-need="30"></li>
+            <li class="demo-row" data-name="Беннет" data-need="20"></li>
+          </ol>
+
+          <div class="demo-foot">
+            <p class="legend">
+              <span class="ok">✓ есть</span>
+              <span class="craft">+N крафт</span>
+              <span class="miss">-N не хватает</span>
+            </p>
+            <dl class="demo-sum" aria-live="polite">
+              <div><dt>Крафт</dt><dd id="demo-craft">9</dd></div>
+              <div><dt>Фарм</dt><dd id="demo-farm">36</dd></div>
+              <div><dt>Останется</dt><dd id="demo-left">0</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <h2 class="h2" id="features-title">Что ещё умеет</h2>
+        <ul class="features">
+          <li class="feature">
+            <h3>Считает всё сразу</h3>
+            <p>Материалы на уровни, возвышения и таланты, вместе с морой и книгами опыта. Выставляете текущий
+              и нужный уровень, остальное программа посчитает сама.</p>
+            <div class="feature-visual" aria-hidden="true">
+              <div class="mini-card">
+                <span class="mini-title">Ситлали</span>
+                <span class="mini-meta">Ур. 80+ → 90, таланты 6/8/8 → 8/10/10</span>
+                <span class="mini-bar"><i style="width:41%"></i></span>
+              </div>
+            </div>
+          </li>
+
+          <li class="feature">
+            <h3>Алхимия цепочками</h3>
+            <p>Недостающее докрафчивается по цепочкам 2★&nbsp;→&nbsp;3★&nbsp;→&nbsp;4★, три к одному, и мора за крафт тоже учитывается.
+              Крафты выстроены по порядку: сначала младшие ступени.</p>
+            <div class="feature-visual" aria-hidden="true">
+              <div class="chain">
+                <span class="gem gem-2"><svg viewBox="0 0 24 24"><path d="M12 3l6 6-6 12-6-12z"/></svg><b>9</b></span>
+                <span class="chain-arrow">→</span>
+                <span class="gem gem-3"><svg viewBox="0 0 24 24"><path d="M12 3l6 6-6 12-6-12z"/></svg><b>3</b></span>
+                <span class="chain-arrow">→</span>
+                <span class="gem gem-4"><svg viewBox="0 0 24 24"><path d="M12 3l6 6-6 12-6-12z"/></svg><b>1</b></span>
+              </div>
+            </div>
+          </li>
+
+          <li class="feature">
+            <h3>Персонажи из беты</h3>
+            <p>Можно заранее планировать тех, кто ещё не вышел, например Царицу и Данику. Бета по утечкам подтягивается
+              сама раз в сутки, а когда персонаж выходит в игре, его цель переезжает на релизные данные.</p>
+            <div class="feature-visual" aria-hidden="true">
+              <div class="beta-list">
+                <span class="beta-item">Царица (Анастасия) <i class="badge">бета</i></span>
+                <span class="beta-item">Даника <i class="badge">бета</i></span>
+              </div>
+            </div>
+          </li>
+
+          <li class="feature">
+            <h3>Импорт из игры</h3>
+            <p>Склад и уровни персонажей можно не вбивать руками: подойдёт экспорт из Irminsul или любой файл
+              в формате GOOD, например из Inventory Kamera. Перед импортом видно, что изменится.</p>
+            <div class="feature-visual" aria-hidden="true">
+              <div class="import-flow">
+                <span class="file-chip">
+                  <svg viewBox="0 0 24 24" width="18" height="18"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z M14 3v5h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                  GOOD
+                </span>
+                <span class="chain-arrow">→</span>
+                <img src="favicon.svg" alt="" width="34" height="34">
+              </div>
+            </div>
+          </li>
+
+          <li class="feature">
+            <h3>Что фармить и когда</h3>
+            <p>Список того, чего не хватит даже со складом и крафтом. У материалов из подземелий подписаны дни недели,
+              у остальных откуда они падают. Список можно скопировать текстом.</p>
+            <div class="feature-visual" aria-hidden="true">
+              <div class="week">
+                <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+                <i class="on"></i><i></i><i></i><i class="on"></i><i></i><i></i><i class="on"></i>
+                <i></i><i class="on"></i><i></i><i></i><i class="on"></i><i></i><i class="on"></i>
+                <i></i><i></i><i class="on"></i><i></i><i></i><i class="on"></i><i class="on"></i>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="screens" aria-labelledby="screens-title">
+      <div class="wrap">
+        <h2 class="h2" id="screens-title">Как это выглядит</h2>
+        <div class="tabs" role="tablist" aria-label="Экраны программы">
+          <button class="tab" role="tab" id="tab-plan" aria-controls="screen-panel" aria-selected="true"
+                  data-shot="plan" data-alt="Экран «План»: список персонажей и оружия по приоритету, справа уровни и таланты выбранного"
+                  data-caption="Порядок карточек и есть приоритет, его можно менять перетаскиванием. Справа текущий и нужный уровень и до скольки качать таланты.">План</button>
+          <button class="tab" role="tab" id="tab-picker" aria-controls="screen-panel" aria-selected="false" tabindex="-1"
+                  data-shot="picker" data-alt="Окно выбора персонажа с поиском и фильтрами по стихии, оружию и редкости"
+                  data-caption="Поиск по русскому и английскому названию, фильтры по стихии, оружию и редкости. Персонажи из беты отмечены.">Выбор персонажа</button>
+          <button class="tab" role="tab" id="tab-inventory" aria-controls="screen-panel" aria-selected="false" tabindex="-1"
+                  data-shot="inventory" data-alt="Экран «Склад»: мора, книги опыта и камни возвышения с количеством и пометками, сколько нужно"
+                  data-caption="Сколько у вас материалов. Под каждым видно, хватает ли его на план.">Склад</button>
+          <button class="tab" role="tab" id="tab-import" aria-controls="screen-panel" aria-selected="false" tabindex="-1"
+                  data-shot="import" data-alt="Окно импорта склада из игры: инструкция для Irminsul и сводка, что изменится"
+                  data-caption="Экспорт Irminsul вставляется из буфера, GOOD-файл можно открыть или перетащить в окно. Перед импортом видно, что изменится.">Импорт</button>
+          <button class="tab" role="tab" id="tab-allocation" aria-controls="screen-panel" aria-selected="false" tabindex="-1"
+                  data-shot="allocation" data-alt="Экран «Распределение»: материалы каждой цели с отметками и список крафтов"
+                  data-caption="Кому чего хватает (✓), что придётся скрафтить (+N) и чего не хватает (-N). Рядом крафты по порядку, фарм-лист и то, что останется на складе.">Распределение</button>
+        </div>
+        <figure class="screen" id="screen-panel" role="tabpanel" aria-labelledby="tab-plan">
+          <a class="screen-link" id="screen-link" href="img/plan.webp" target="_blank" rel="noopener"
+             title="Открыть в полном размере">
+            <img id="screen-img" src="img/plan.webp"
+                 srcset="img/plan-800.webp 800w, img/plan.webp 1400w"
+                 sizes="(min-width: 1180px) 1132px, calc(100vw - 40px)"
+                 width="1400" height="984" loading="lazy"
+                 alt="Экран «План»: список персонажей и оружия по приоритету, справа уровни и таланты выбранного">
+          </a>
+          <figcaption id="screen-caption">Порядок карточек и есть приоритет, его можно менять перетаскиванием.
+            Справа текущий и нужный уровень и до скольки качать таланты.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="start" aria-labelledby="start-title">
+      <div class="wrap start-grid">
+        <div>
+          <h2 class="h2" id="start-title">Как начать</h2>
+          <ol class="steps">
+            <li>
+              <h3>Скачайте и установите</h3>
+              <p>Установщик спросит папку, может положить ярлык на рабочий стол и сразу скачать все иконки,
+                это около 20 МБ. Не хотите ничего ставить, берите
+                <a href="https://github.com/SagDeap/vesper/releases/latest" data-asset="portable">портативную версию</a>:
+                она хранит всё рядом с собой.</p>
+            </li>
+            <li>
+              <h3>Соберите план</h3>
+              <p>На вкладке «План» добавьте персонажей и оружие и выставьте уровни и таланты. Кто выше в списке,
+                тот первым получает материалы.</p>
+            </li>
+            <li>
+              <h3>Заполните склад</h3>
+              <p>Вбейте материалы на «Складе» или нажмите «Импорт из игры». «Распределение» покажет, что крафтить
+                и что фармить. Всё сохраняется само.</p>
+            </li>
+          </ol>
+        </div>
+        <figure class="start-demo">
+          <img src="img/demo.gif" width="1000" height="703" loading="lazy"
+               alt="Анимация: в план добавляют Данику, поднимают её выше и открывают распределение">
+          <figcaption>Добавили Данику, подняли выше, посмотрели, что ей достанется.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="faq" aria-labelledby="faq-title">
+      <div class="wrap faq-grid">
+        <h2 class="h2" id="faq-title">Вопросы</h2>
+        <div class="faq">
+          <details>
+            <summary>Это бесплатно?</summary>
+            <p>Да, полностью. Код открыт на <a href="https://github.com/SagDeap/vesper">GitHub</a> под лицензией MIT.</p>
+          </details>
+          <details>
+            <summary>Это безопасно?</summary>
+            <p>Исходный код открыт, а exe собирается из него автоматически на
+              <a href="https://github.com/SagDeap/vesper/actions">GitHub Actions</a>, каждую сборку можно посмотреть.
+              Vesper не спрашивает логин и пароль от аккаунта: склад вы вводите сами или импортируете из файла.
+              Если не хотите запускать exe, программу можно запустить из исходников, нужен Python 3.10 или новее.</p>
+          </details>
+          <details id="faq-smartscreen">
+            <summary>Почему Windows ругается при запуске?</summary>
+            <p>Exe пока не подписан сертификатом, а SmartScreen настороженно относится к любым неизвестным программам.
+              В окне «Система Windows защитила ваш компьютер» нажмите «Подробнее», потом «Выполнить в любом случае».
+              Подписать установщик есть в <a href="https://github.com/SagDeap/vesper/blob/main/ROADMAP.md">планах</a>.</p>
+          </details>
+          <details>
+            <summary>Откуда данные?</summary>
+            <p>Вышедшие персонажи, оружие, материалы, русские названия и рецепты алхимии берутся из
+              <a href="https://github.com/theBowja/genshin-db">genshin-db</a>. Бета приходит с nanoka.cc
+              (бывший hakush.in): программа сама скачивает её при запуске, раз в сутки. Бета взята из утечек
+              и к релизу может поменяться.</p>
+          </details>
+          <details>
+            <summary>Нужен ли интернет?</summary>
+            <p>Для расчётов нет, база вышедших персонажей уже лежит внутри программы. Сеть нужна, чтобы подтянуть
+              бету, скачать иконки и обновить базу кнопкой «Обновить базу». Иконки установщик может скачать сразу,
+              иначе они подгружаются по ходу дела.</p>
+          </details>
+          <details>
+            <summary>Где хранятся мои данные?</summary>
+            <p>Только у вас на компьютере. Портативная версия хранит всё рядом с собой, установленная
+              в папке %APPDATA%\Vesper.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section help" id="help" aria-labelledby="help-title">
+      <div class="wrap help-grid">
+        <h2 class="h2" id="help-title">Как помочь проекту</h2>
+        <div class="help-copy">
+          <p>Нашли баг или придумали, что добавить, заведите <a href="https://github.com/SagDeap/vesper/issues">issue</a>.
+            Если неправильно посчиталось, напишите, какой персонаж и с какого на какой уровень.</p>
+          <p>Хотите поправить сами, в <a href="https://github.com/SagDeap/vesper/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>
+            написано, как запустить проект, прогнать тесты и прислать пул-реквест. Планы на следующие версии лежат
+            в <a href="https://github.com/SagDeap/vesper/blob/main/ROADMAP.md">ROADMAP.md</a>, задачи можно брать оттуда.</p>
+          <p>И просто звёздочка на <a href="https://github.com/SagDeap/vesper">GitHub</a> тоже помогает.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <img src="favicon.svg" alt="" width="32" height="32">
+        <div>
+          <p class="footer-name">Vesper</p>
+          <p class="footer-note">Неофициальный фанатский проект, не связан с HoYoverse. Genshin Impact и всё,
+            что с ним связано, принадлежит HoYoverse.</p>
+        </div>
+      </div>
+      <ul class="footer-links">
+        <li><a href="https://github.com/SagDeap/vesper">GitHub</a></li>
+        <li><a href="https://github.com/SagDeap/vesper/releases">Все версии</a></li>
+        <li><a href="https://github.com/SagDeap/vesper/issues">Сообщить об ошибке</a></li>
+        <li><a href="https://github.com/SagDeap/vesper/blob/main/LICENSE">Лицензия MIT</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>
