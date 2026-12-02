@@ -1,9 +1,15 @@
-# Vesper
+<p align="center">
+  <img src="docs/banner.en.png" alt="Vesper: upgrade planner for Genshin Impact">
+</p>
 
-[Русский](README.md) | **English**
+<p align="center">
+  <a href="https://github.com/SagDeap/vesper/actions/workflows/tests.yml"><img src="https://github.com/SagDeap/vesper/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/SagDeap/vesper/releases/latest"><img src="https://img.shields.io/github/v/release/SagDeap/vesper" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/platform-Windows-0078D6" alt="Platform: Windows">
+</p>
 
-[![Tests](https://github.com/SagDeap/vesper/actions/workflows/tests.yml/badge.svg)](https://github.com/SagDeap/vesper/actions/workflows/tests.yml)
-[![Release](https://img.shields.io/github/v/release/SagDeap/vesper)](https://github.com/SagDeap/vesper/releases/latest)
+<p align="center"><a href="README.md">Русский</a> | <b>English</b></p>
 
 An upgrade planner for Genshin Impact. Pick the characters and weapons you want to build, enter or import
 your inventory, and Vesper shows who has enough of everything, what you can craft and what you still need to farm.
@@ -11,7 +17,7 @@ your inventory, and Vesper shows who has enough of everything, what you can craf
 > **The interface is in Russian only for now.** An English UI is on the [roadmap](ROADMAP.md).
 > The screenshots below are from the Russian version.
 
-![Allocation screen: the Tsaritsa from the beta has everything she needs, some materials are crafted, the crafting list is on the right](docs/screenshots/allocation.png)
+![Plan screen: the Tsaritsa and Danica from the beta, then Citlali and Bennett; the card order sets the priority](docs/screenshots/plan.png)
 
 What it does:
 
@@ -22,8 +28,6 @@ What it does:
 - imports your inventory and character levels from the game through Irminsul or any GOOD file.
 
 What comes next is in [ROADMAP.md](ROADMAP.md) (in Russian).
-
-![Plan screen: the Tsaritsa and Danica from the beta, then Citlali and Bennett; the card order sets the priority](docs/screenshots/plan.png)
 
 ## Installation
 
@@ -63,6 +67,8 @@ It shows how much of each material the whole plan needs and what you already hav
 
 "Распределение" (Allocation) shows what each target has (✓), what you need to craft (+N) and what is missing (-N).
 It also has the crafting steps in order, a farming list with domain days and what will be left in your inventory.
+
+![Allocation screen: the Tsaritsa from the beta has everything she needs, some materials are crafted, the crafting list is on the right](docs/screenshots/allocation.png)
 
 Everything is saved automatically. `Ctrl+1/2/3` switch screens, `Delete` removes the selected target.
 

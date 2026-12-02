@@ -1,14 +1,20 @@
-# Vesper
+<p align="center">
+  <img src="docs/banner.png" alt="Vesper: планировщик прокачки для Genshin Impact">
+</p>
 
-**Русский** | [English](README.en.md)
+<p align="center">
+  <a href="https://github.com/SagDeap/vesper/actions/workflows/tests.yml"><img src="https://github.com/SagDeap/vesper/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/SagDeap/vesper/releases/latest"><img src="https://img.shields.io/github/v/release/SagDeap/vesper" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/platform-Windows-0078D6" alt="Platform: Windows">
+</p>
 
-[![Tests](https://github.com/SagDeap/vesper/actions/workflows/tests.yml/badge.svg)](https://github.com/SagDeap/vesper/actions/workflows/tests.yml)
-[![Release](https://img.shields.io/github/v/release/SagDeap/vesper)](https://github.com/SagDeap/vesper/releases/latest)
+<p align="center"><b>Русский</b> | <a href="README.en.md">English</a></p>
 
 Планировщик прокачки для Genshin Impact. Выбираете персонажей и оружие, вводите или импортируете свой склад,
 а программа показывает, кому чего хватает, что можно докрафтить и что ещё придётся фармить.
 
-![Распределение: Царице из беты хватает всего, часть материалов докрафчивается, справа список крафтов](docs/screenshots/allocation.png)
+![План прокачки: Царица и Даника из беты, Ситлали и Беннет, порядок карточек задаёт приоритет](docs/screenshots/plan.png)
 
 Что умеет:
 
@@ -19,8 +25,6 @@
 - импортирует склад и уровни персонажей из игры через Irminsul или любой GOOD-файл.
 
 Что будет дальше, написано в [ROADMAP.md](ROADMAP.md).
-
-![План прокачки: Царица и Даника из беты, Ситлали и Беннет, порядок карточек задаёт приоритет](docs/screenshots/plan.png)
 
 ## Установка
 
@@ -60,6 +64,8 @@ python main.py
 
 «Распределение» покажет, кому чего хватает (✓), что придётся скрафтить (+N) и чего не хватает (-N).
 Там же список крафтов по порядку, фарм-лист с днями подземелий и то, что останется на складе.
+
+![Распределение: Царице из беты хватает всего, часть материалов докрафчивается, справа список крафтов](docs/screenshots/allocation.png)
 
 Всё сохраняется само. `Ctrl+1/2/3` переключают экраны, `Delete` убирает выбранную цель.
 
