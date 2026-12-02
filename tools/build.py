@@ -18,6 +18,9 @@ sys.path.insert(0, str(ROOT))
 
 from vesper import __version__  # noqa: E402
 
+if hasattr(sys.stdout, "reconfigure"):  # консоль может быть не в UTF-8 (например, cp1252 на GitHub)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 
 def find_iscc() -> str | None:
     if found := shutil.which("iscc"):
