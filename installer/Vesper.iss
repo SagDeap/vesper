@@ -8,6 +8,7 @@
 #define AppName "Vesper"
 #define AppExe "Vesper.exe"
 #define AppUrl "https://github.com/SagDeap/vesper"
+#define SiteUrl "https://vesper-app.ru"
 
 [Setup]
 AppId={{0A11E2A9-6E83-440E-8589-07619AD0AF1B}
@@ -15,9 +16,9 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=SagDeap
-AppPublisherURL={#AppUrl}
+AppPublisherURL={#SiteUrl}
 AppSupportURL={#AppUrl}/issues
-AppUpdatesURL={#AppUrl}/releases
+AppUpdatesURL={#SiteUrl}
 DefaultDirName={autopf}\{#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest

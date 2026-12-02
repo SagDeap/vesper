@@ -9,6 +9,8 @@
   <img src="https://img.shields.io/badge/platform-Windows-0078D6" alt="Platform: Windows">
 </p>
 
+<p align="center"><a href="https://vesper-app.ru"><b>Download at vesper-app.ru</b></a> (the site is in Russian)</p>
+
 <p align="center"><a href="README.md">Русский</a> | <b>English</b></p>
 
 An upgrade planner for Genshin Impact. Pick the characters and weapons you want to build, enter or import
@@ -31,7 +33,8 @@ What comes next is in [ROADMAP.md](ROADMAP.md) (in Russian).
 
 ## Installation
 
-Download `VesperSetup-<version>.exe` from [Releases](https://github.com/SagDeap/vesper/releases).
+Download the installer from [vesper-app.ru](https://vesper-app.ru) (in Russian) or `VesperSetup-<version>.exe`
+from [Releases](https://github.com/SagDeap/vesper/releases).
 The installer asks for a folder, can add a desktop shortcut and download all icons right away (about 20 MB).
 If you skip the icons, they are loaded as you go.
 

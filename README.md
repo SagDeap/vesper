@@ -9,6 +9,8 @@
   <img src="https://img.shields.io/badge/platform-Windows-0078D6" alt="Platform: Windows">
 </p>
 
+<p align="center"><a href="https://vesper-app.ru"><b>Скачать на vesper-app.ru</b></a></p>
+
 <p align="center"><b>Русский</b> | <a href="README.en.md">English</a></p>
 
 Планировщик прокачки для Genshin Impact. Выбираете персонажей и оружие, вводите или импортируете свой склад,
@@ -28,7 +30,8 @@
 
 ## Установка
 
-Скачайте `VesperSetup-<версия>.exe` со страницы [Releases](https://github.com/SagDeap/vesper/releases).
+Скачайте установщик с сайта [vesper-app.ru](https://vesper-app.ru) или `VesperSetup-<версия>.exe`
+со страницы [Releases](https://github.com/SagDeap/vesper/releases).
 Установщик спросит папку, может положить ярлык на рабочий стол и сразу скачать все иконки (около 20 МБ).
 Если от иконок отказаться, они будут подгружаться по ходу дела.
 
