@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+/build/
+/dist/
+
+# личные данные и кеш
+/user_data.json
+*.broken.json
+*.tmp
+/cache/
+
+# бета-данные из утечек - скачиваются кнопкой «Обновить базу», в репозиторий не кладём
+/vesper/data/beta.json

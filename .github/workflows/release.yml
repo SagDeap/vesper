@@ -1,0 +1,67 @@
+name: Release build
+
+# Публикация релиза на GitHub -> тесты, сборка Vesper.exe и установщика, файлы прикрепляются к релизу.
+# Ручной запуск (Actions -> Release build -> Run workflow) собирает то же самое в артефакты без релиза.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests -t . -v
+
+      - name: Version matches tag
+        if: github.event_name == 'release'
+        shell: pwsh
+        run: |
+          $version = python -c "import vesper; print(vesper.__version__)"
+          if ("v$version" -ne $env:TAG) { throw "__version__ = $version, а тег релиза $env:TAG" }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "innosetup.exe"
+          Invoke-WebRequest $env:INNO_URL -OutFile $installer
+          if ((Get-AuthenticodeSignature $installer).Status -ne "Valid") { throw "Подпись установщика Inno Setup не прошла проверку" }
+          Start-Process $installer -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/SP-" -Wait
+
+      - name: Build exe and installer
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python tools/build.py
+
+      - name: Attach to release
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem dist -Filter *.exe | Where-Object Name -ne "Vesper.exe" | ForEach-Object FullName
+          gh release upload $env:TAG @files --clobber
+
+      - name: Upload artifacts
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Vesper
+          path: |
+            dist/VesperSetup-*.exe
+            dist/Vesper-*-portable.exe
