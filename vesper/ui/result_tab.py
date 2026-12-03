@@ -20,12 +20,13 @@ from ..storage import UserState, requirements_for
 from .common import build_chips, coverage, entry_object, entry_summary, exp_in_items, exp_item, exp_title, material_tooltip, page_header
 from .icons import IconStore, svg_icon
 from .theme import ACCENT, GREEN, MUTED, RED, TEXT, fmt_int
-from .widgets import Badge, FlowLayout, IconLabel, ProgressBar, Segmented, button, card, clear_layout, label
+from .widgets import Badge, ElidedLabel, FlowLayout, IconLabel, ProgressBar, Segmented, button, card, clear_layout, label
 
 
 def scroll_host(spacing: int = 8) -> tuple[QScrollArea, QVBoxLayout]:
     scroll = QScrollArea()
     scroll.setWidgetResizable(True)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)  # строки ужимаются, а не уезжают вбок
     host = QWidget()
     lay = QVBoxLayout(host)
     lay.setContentsMargins(0, 0, 8, 0)
@@ -152,12 +153,11 @@ class ResultTab(QWidget):
         h.addWidget(icon)
         texts = QVBoxLayout()
         texts.setSpacing(0)
-        t = label(title)
+        t = ElidedLabel(title)
         t.setStyleSheet("font-weight: 600;")
         texts.addWidget(t)
         if subtitle:
-            s = label(subtitle, "faint")
-            texts.addWidget(s)
+            texts.addWidget(ElidedLabel(subtitle, "faint"))
         h.addLayout(texts, 1)
         v = label(value)
         v.setStyleSheet(f"color: {value_color}; font-weight: 700; font-size: 11pt;")

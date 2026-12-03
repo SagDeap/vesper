@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
@@ -116,6 +116,37 @@ def label(text: str = "", name: str = "", wrap: bool = False) -> QLabel:
         lbl.setObjectName(name)
     lbl.setWordWrap(wrap)
     return lbl
+
+
+class ElidedLabel(QLabel):
+    """Подпись в одну строку: если не влезает, обрезается многоточием и не распирает строку."""
+
+    def __init__(self, text: str = "", name: str = ""):
+        super().__init__()
+        if name:
+            self.setObjectName(name)
+        self._full = text
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setMinimumWidth(40)
+
+    def full_text(self) -> str:
+        return self._full
+
+    def setText(self, text: str):
+        self._full = text
+        self._elide()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._elide()
+
+    def changeEvent(self, event):  # стиль (размер шрифта) приходит позже конструктора
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            self._elide()
+
+    def _elide(self):
+        super().setText(self.fontMetrics().elidedText(self._full, Qt.TextElideMode.ElideRight, self.width()))
 
 
 def card(margins: int = 18, spacing: int = 12) -> tuple[QFrame, QVBoxLayout]:
