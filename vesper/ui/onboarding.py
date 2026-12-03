@@ -6,7 +6,6 @@ from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QStackedWidget, QVBoxLayout, QWidget
 
-from .. import capture
 from ..gamedata import GameData
 from .icons import IconStore, logo_pixmap, svg_pixmap
 from .theme import ACCENT, BORDER_2, FAINT, GREEN, MUTED, ORANGE, rgba, style_window
@@ -116,25 +115,25 @@ class OnboardingDialog(QDialog):
         self.pages.addWidget(self._start_page())
         lay.addWidget(self.pages, 1)
 
-        foot = QHBoxLayout()
+        # подвал - три колонки равной ширины, чтобы точки стояли ровно по центру, какие бы кнопки ни прятались
+        foot = QGridLayout()
         self.skip_btn = button("Пропустить", "ghost")
         self.skip_btn.clicked.connect(self.reject)
-        foot.addWidget(self.skip_btn)
-        foot.addStretch(1)
+        foot.addWidget(self.skip_btn, 0, 0, Qt.AlignmentFlag.AlignLeft)
         self.dots = Dots(self.pages.count())
-        foot.addWidget(self.dots, alignment=Qt.AlignmentFlag.AlignVCenter)
-        foot.addStretch(1)
+        foot.addWidget(self.dots, 0, 1, Qt.AlignmentFlag.AlignCenter)
+        nav = QHBoxLayout()
+        nav.addStretch(1)
         self.back_btn = button("Назад")
         self.back_btn.clicked.connect(lambda: self._go(self.pages.currentIndex() - 1))
         self.next_btn = button("Дальше", "primary")
         self.next_btn.setDefault(True)
         self.next_btn.clicked.connect(lambda: self._go(self.pages.currentIndex() + 1))
-        foot.addWidget(self.back_btn)
-        foot.addWidget(self.next_btn)
-        for b in (self.skip_btn, self.back_btn, self.next_btn):  # точки не прыгают, когда кнопки прячутся
-            policy = b.sizePolicy()
-            policy.setRetainSizeWhenHidden(True)
-            b.setSizePolicy(policy)
+        nav.addWidget(self.back_btn)
+        nav.addWidget(self.next_btn)
+        foot.addLayout(nav, 0, 2)
+        foot.setColumnStretch(0, 1)
+        foot.setColumnStretch(2, 1)
         lay.addLayout(foot)
         self._go(0)
 
@@ -282,13 +281,10 @@ class OnboardingDialog(QDialog):
         lay.addWidget(label("Любой из этих шагов можно сделать и позже.", "muted", wrap=True))
         lay.addSpacing(4)
 
-        if capture.helper_available():
-            import_text = ("Нажмите «Начать», подтвердите права администратора и войдите в игру. "
-                           "Vesper сам заберёт материалы, персонажей, оружие и мору.")
-        else:
-            import_text = "Загрузите файл GOOD, например из Irminsul, и Vesper заполнит склад по нему."
+        import_text = ("Нажмите «Начать», подтвердите права администратора и войдите в игру. Vesper сам заберёт "
+                       "материалы, персонажей, оружие и мору. Ставить ничего не нужно, всё уже встроено.")
         choices = (
-            ("download", "Забрать склад из игры", import_text, "Рекомендуем", IMPORT),
+            ("download", "Забрать склад из игры", import_text, "Рекомендуется", IMPORT),
             ("user", "Добавить первого персонажа", "Выберите, кого качаем, а склад заполните потом.", "", ADD),
             ("sparkle", "Осмотреться самому", "Это окно можно открыть снова: «Ещё» → «Как пользоваться».", "", LOOK),
         )

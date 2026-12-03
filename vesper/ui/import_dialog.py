@@ -436,7 +436,8 @@ class ImportDialog(QDialog):
         bl.setContentsMargins(0, 0, 0, 0)
         bl.setSpacing(8)
         bl.addWidget(_rich(
-            f"Подойдёт экспорт из <a style='color:{ACCENT}' href='{IRMINSUL_URL}'>Irminsul</a>: запустите его, "
+            "Если встроенный импорт не сработал (например, сразу после патча игры), подойдёт файл GOOD. "
+            f"Его умеет делать <a style='color:{ACCENT}' href='{IRMINSUL_URL}'>Irminsul</a>: запустите его, "
             "нажмите ▶ в «Packet Capture», войдите в игру и, когда загорятся галочки, скопируйте экспорт в буфер. "
             f"Или файл из <a style='color:{ACCENT}' href='{KAMERA_URL}'>Inventory Kamera</a> (она сканирует экран), "
             "Genshin Optimizer и т.п. Файл можно просто перетащить в это окно. Это сторонние программы, "
