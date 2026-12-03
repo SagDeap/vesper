@@ -132,7 +132,7 @@ class CaptureRunTest(unittest.TestCase):
                      capture.NO_DATA, capture.NO_TRAFFIC, capture.PACKET_LOSS, capture.INTERNAL, 77):
             failure = capture.explain(code)
             self.assertTrue(failure.title and failure.text, code)
-            self.assertNotIn("—", failure.title + failure.text)  # только короткое тире
+            self.assertNotIn("\u2014", failure.title + failure.text)  # только короткое тире
         self.assertIn("VPN", capture.explain(capture.NO_TRAFFIC).text)
         self.assertIn("RSC", capture.explain(capture.PACKET_LOSS).text)
 
