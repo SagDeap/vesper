@@ -12,3 +12,4 @@ __pycache__/
 
 # бета-данные из утечек - скачиваются кнопкой «Обновить базу», в репозиторий не кладём
 /vesper/data/beta.json
+/vesper/data/beta_names_ru.json

@@ -1,12 +1,16 @@
 """Обновление игровой базы.
 
-Два источника:
+Три источника:
 
 * **genshin-db** (npm, https://github.com/theBowja/genshin-db) - вышедший контент на русском
   и английском: стоимость возвышения и талантов, рецепты алхимии, источники добычи.
   Сохраняется в data/released.json; качается только если на npm вышла новая версия.
 * **nanoka.cc** (бывший hakush.in) - данные последней беты: ещё не вышедшие персонажи,
   оружие и новые материалы (только en/zh/ja/ko). Сохраняется в data/beta.json.
+* **gi.yatta.moe** (Project Amber) - русские имена для того, что nanoka отдаёт по-английски.
+  Беты там нет, зато вышедшее в игре появляется раньше, чем в genshin-db. Найденные имена
+  копятся в data/beta_names_ru.json и не пропадают, даже если сайт потом недоступен.
+  Ручной словарь BETA_NAMES_RU главнее.
 
 Запуск из консоли: python -m vesper.updater [--force]
 """
@@ -30,9 +34,11 @@ from .paths import DATA_DIR, data_file  # noqa: E402
 
 RELEASED_FILE = DATA_DIR / "released.json"
 BETA_FILE = DATA_DIR / "beta.json"
+BETA_NAMES_FILE = DATA_DIR / "beta_names_ru.json"
 
 NPM = "https://registry.npmjs.org/genshin-db/"
 NANOKA = "https://static.nanoka.cc"
+YATTA = "https://gi.yatta.moe/api/v2/ru"
 USER_AGENT = "Mozilla/5.0 (vesper)"
 
 MORA = 202
@@ -51,7 +57,8 @@ TIERED_GROUPS = {"gem", "book", "common", "elite", "weapon"}
 # Подземелья открыты Пн/Чт, Вт/Пт или Ср/Сб (и все - в воскресенье): группа по первому дню
 WEEK_GROUPS = {"Monday": 1, "Tuesday": 2, "Wednesday": 3}
 
-# В бета-данных нет русского языка - имена, которые уже известны по утечкам.
+# В бета-данных нет русского языка. Ручные имена по английскому (персонажа, оружия, материала или таланта):
+# главнее автоматических с gi.yatta.moe, так можно поправить перевод или назвать то, что известно по утечкам.
 BETA_NAMES_RU = {
     "Danica": "Даника",
     "Anastasya": "Царица (Анастасия)",
@@ -446,7 +453,7 @@ def build_beta(released: dict, progress: Progress) -> dict:
         characters.append({
             "key": make_key(name_en),
             "id": int(cid),
-            "name": BETA_NAMES_RU.get(name_en, name_en),
+            "name": name_en,  # русское подставит localize_beta
             "name_en": name_en,
             "rarity": rarity,
             "element": element_ru.get(element_en, element_en),
@@ -457,6 +464,7 @@ def build_beta(released: dict, progress: Progress) -> dict:
             "ascension": asc,
             "talents_per": talents,
             "talent_names": [s.get("name", "") for s in skills] + [""] * (3 - len(skills)),
+            "talent_ids": [s.get("id", 0) for s in skills] + [0] * (3 - len(skills)),
             "talent_icons": [s["promote"].get("0", {}).get("icon", "") for s in skills] + [""] * (3 - len(skills)),
             "beta": is_beta(char_list[cid]),
         })
@@ -481,7 +489,7 @@ def build_beta(released: dict, progress: Progress) -> dict:
         weapons.append({
             "key": make_key(name_en),
             "id": int(wid),
-            "name": BETA_NAMES_RU.get(name_en, name_en),
+            "name": name_en,
             "name_en": name_en,
             "rarity": int(d.get("rarity") or info.get("rank") or 1),
             "weapon": weapon_ru.get(weapon_type, weapon_type),
@@ -523,7 +531,7 @@ def build_beta(released: dict, progress: Progress) -> dict:
                 continue
             xi = item(x)
             materials[str(x)] = {
-                "name": BETA_NAMES_RU.get(xi["name"], xi["name"]),
+                "name": xi["name"],
                 "name_en": xi["name"],
                 "rarity": xi.get("rank", 1),
                 "icon": xi.get("icon") or f"UI_ItemIcon_{x}",
@@ -550,6 +558,72 @@ def build_beta(released: dict, progress: Progress) -> dict:
     }
 
 
+# ---------------------------------------------------------------- русские имена для беты (gi.yatta.moe)
+
+NAME_KINDS = ("characters", "weapons", "materials", "talents")
+
+
+def load_names_ru() -> dict[str, dict[str, str]]:
+    """Накопленный словарь {вид: {id: имя}}, таланты по id умения. Битый файл считаем пустым."""
+    raw = read_json(BETA_NAMES_FILE)
+    raw = raw if isinstance(raw, dict) else {}
+    names = {}
+    for kind in NAME_KINDS:
+        section = raw.get(kind)
+        names[kind] = {str(k): v for k, v in section.items() if isinstance(v, str) and v} if isinstance(section, dict) else {}
+    return names
+
+
+def fetch_names_ru(wanted: dict[str, set[str]], progress: Progress) -> dict[str, dict[str, str]]:
+    """Русские имена с gi.yatta.moe для нужных id. После первой ошибки сайт больше не дёргаем:
+    возвращаем то, что успели найти, остальное возьмётся из словаря."""
+    found: dict[str, dict[str, str]] = {kind: {} for kind in NAME_KINDS}
+    try:
+        for kind, path in (("characters", "avatar"), ("weapons", "weapon"), ("materials", "material")):
+            if wanted[kind]:
+                items = http_json(f"{YATTA}/{path}")["data"]["items"]
+                found[kind] = {i: items[i]["name"] for i in wanted[kind] if items.get(i, {}).get("name")}
+        for cid in found["characters"]:
+            for t in (http_json(f"{YATTA}/avatar/{cid}")["data"].get("talent") or {}).values():
+                if str(t.get("skillId")) in wanted["talents"] and t.get("name"):
+                    found["talents"][str(t["skillId"])] = t["name"]
+    except Exception as exc:  # имена - бонус: сайт может лечь или поменять формат
+        progress(f"Русские имена с gi.yatta.moe недоступны: {exc}", None)
+    return found
+
+
+def localize_beta(beta: dict, progress: Progress) -> dict[str, dict[str, str]]:
+    """Подставляет в бету русские имена и возвращает пополненный словарь.
+    Порядок: ручной BETA_NAMES_RU, свежее с gi.yatta.moe, найденное раньше, английское."""
+    names = load_names_ru()
+    wanted = {
+        "characters": {str(c["id"]) for c in beta["characters"]},
+        "weapons": {str(w["id"]) for w in beta["weapons"]},
+        "materials": set(beta["materials"]),
+        "talents": {str(sid) for c in beta["characters"] for sid in c["talent_ids"] if sid},
+    }
+    if any(wanted.values()):
+        progress("Ищу русские имена (gi.yatta.moe)…", None)
+        for kind, found in fetch_names_ru(wanted, progress).items():
+            names[kind].update(found)
+
+    def ru(kind: str, key, name_en: str) -> str:
+        return BETA_NAMES_RU.get(name_en) or names[kind].get(str(key)) or name_en
+
+    for c in beta["characters"]:
+        c["name"] = ru("characters", c["id"], c["name_en"])
+        c["talent_names"] = [ru("talents", sid, en) for sid, en in zip(c["talent_ids"], c["talent_names"])]
+    for w in beta["weapons"]:
+        w["name"] = ru("weapons", w["id"], w["name_en"])
+    for mid, m in beta["materials"].items():
+        m["name"] = ru("materials", mid, m["name_en"])
+
+    entries = [*beta["characters"], *beta["weapons"], *beta["materials"].values()]
+    if entries:
+        progress(f"Русские имена: {sum(e['name'] != e['name_en'] for e in entries)} из {len(entries)}", None)
+    return names
+
+
 def beta_is_stale(max_age_hours: float = 24) -> bool:
     """Беты нет или она скачана давно - пора тихо обновить при запуске."""
     path = data_file("beta.json")
@@ -562,6 +636,7 @@ def update_beta(progress: Progress = _print_progress) -> dict:
     if released is None:
         raise RuntimeError("нет релизной базы")
     beta = build_beta(released, progress)
+    write_json(BETA_NAMES_FILE, localize_beta(beta, progress))
     write_json(BETA_FILE, beta)
     return beta["meta"] | {
         "characters": [c["name"] for c in beta["characters"]],
