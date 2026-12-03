@@ -1,0 +1,86 @@
+# Vesper
+
+Десктоп-планировщик прокачки для Genshin Impact под Windows: Python 3.10+ (локально 3.14, в CI 3.13)
+и PySide6. Пользователь выбирает персонажей и оружие, вводит или импортирует склад, а программа делит
+материалы по приоритету (первый в плане забирает всё нужное, остаток идёт дальше) и считает алхимию 3 → 1
+цепочками. Репозиторий публичный: https://github.com/SagDeap/vesper, лицензия MIT. Сайт: https://vesper-app.ru
+(его код живёт не в этом репозитории).
+
+## Правила работы
+
+- Пушить, создавать релизы, менять настройки репозитория и что-либо публиковать - только после явного «да»
+  пользователя в чате. Перед пушем показать, что поменялось.
+- Коммиты и пуши - от аккаунта, залогиненного в `gh` (SagDeap).
+- Во всех текстах (код, интерфейс, README, коммиты, ответы) никаких длинных тире (U+2014 и U+2013), только `-`.
+  `updater.write_json` сам заменяет их в скачанных данных.
+- Тексты интерфейса и документации - по-русски, живым языком, без канцелярита. Комментарии в коде тоже по-русски.
+- Не коммитить `user_data.json`, `cache/`, `vesper/data/beta.json` (данные беты из утечек), `build/`, `dist/`.
+- Пиши в стиле соседнего кода: плотность комментариев, имена, идиомы.
+
+## Команды
+
+```bash
+python main.py                                   # запуск из исходников
+python -m unittest discover -s tests -t . -v     # тесты (Qt не нужен)
+python tools/build_data.py                       # обновить базу (released.json + beta.json), --force перекачает
+python tools/build.py                            # помощник capture, dist/Vesper.exe, portable, установщик
+python tools/build.py --no-installer             # без Inno Setup
+python tools/build.py --capture-only             # только vesper-capture.exe
+cd capture && cargo test --release --locked      # тесты помощника на Rust
+```
+
+Проверка интерфейса без окна: `QT_QPA_PLATFORM=offscreen` и `QT_QPA_FONTDIR=C:/Windows/Fonts`
+(иначе нет шрифтов). Символов вроде ✗ и ⚗ в шрифтах нет, не используй их в интерфейсе.
+
+## Устройство
+
+- `vesper/gamedata.py` - модель данных (Material, Character, Weapon), `GameData.load()` сливает
+  `released.json` и `beta.json` (релиз важнее по id). Константы опыта: `CHARACTER_EXP_ITEMS`, `WEAPON_EXP_ITEMS`, мора = id 202.
+- `vesper/calc.py` - сколько нужно на уровни, возвышения, таланты. `LEVEL_CAPS`, `TALENT_CAPS`.
+- `vesper/allocate.py` - распределение склада: сначала прямой запас, потом рекурсивный крафт с младших ступеней,
+  книги опыта как пул опыта, мора последней (включая мору на крафт).
+- `vesper/storage.py` - `UserState`, `PlanEntry`, сохранение (атомарно через .tmp). `resolve_entry` чинит ключ,
+  когда бета-персонаж вышел в релиз (поиск по `gid`).
+- `vesper/updater.py` - сборка базы: genshin-db (tarball прямо с registry.npmjs.org) и бета с static.nanoka.cc.
+  Русские имена для беты - `BETA_NAMES_RU`.
+- `vesper/good_import.py` - импорт GOOD. Ключи сравниваются через `good_slug` (совместим с `to_good_key` в Irminsul).
+  Мора сохраняется, если её нет в экспорте.
+- `vesper/capture.py` + `capture/` - встроенный импорт из игры. Помощник на Rust (основа Irminsul и
+  auto-artifactarium, `capture/vendor/`) запускается через UAC и общается файлами: `status.jsonl`, `result.json`,
+  `helper.log`, `stop`. Протокол, коды выхода и что делать после патча игры - в `capture/README.md`.
+  В тестах помощника заменяет `tests/fake_capture.py`.
+- `vesper/netcheck.py` - проверка, не идёт ли трафик игры через VPN (TUN-адаптеры ломают захват).
+- `vesper/paths.py` - пути. В exe данные лежат рядом с ним (portable), если папка не пишется - `%APPDATA%\Vesper`.
+  `data_file()` берёт обновлённый файл, иначе вшитый.
+- `vesper/ui/` - интерфейс: `theme.py` (токены цветов, QSS, тёмный заголовок окна), `widgets.py` (общие виджеты),
+  `main_window.py`, вкладки `plan_tab.py`, `inventory_tab.py`, `result_tab.py`, диалоги.
+  `onboarding.py` - знакомство при первом запуске (показывается, пока `UserState.onboarded` ложно
+  и план со складом пусты; снова - «Ещё» → «Как пользоваться»).
+- `installer/Vesper.iss` - Inno Setup (UTF-8 с BOM), `Vesper.spec` - PyInstaller onefile.
+- `.github/workflows/tests.yml` - тесты Python и Rust на каждый push/PR; `release.yml` - сборка и прикрепление
+  exe к релизу (можно перезапустить вручную с `tag`).
+
+## Подводные камни Qt
+
+- Виджет без родителя при `setVisible(True)`/`show()` становится отдельным окном и мелькает белым.
+  Сначала добавляй в layout, потом меняй видимость.
+- Не убирай виджеты через `setParent(None)`: после `addWidget` в очереди остаётся показ, и всплывает окно.
+  Используй `widgets.discard_widget` (`hide()` + `deleteLater()`) или `clear_layout`.
+- Не называй атрибуты диалогов `done`, `accept`, `exec` и т.п.: они затирают методы `QDialog`.
+- Фоновые `QThread` держи в атрибуте, пока они работают, иначе их соберёт сборщик мусора.
+
+## Данные и расчёты
+
+- Опыт: персонажу 1 → 90 нужно 8 362 650, оружию 5★ 1 → 90 - 9 064 450 (таблицы из AnimeGameData).
+  Мора за опыт: персонаж exp/5, оружие exp/10.
+- Иконки качаются лениво в `cache/icons` (gi.yatta.moe, потом enka.network, потом nanoka.cc), всего около 1200 штук и 25 МБ.
+- Бета обновляется сама раз в сутки после запуска (`MainWindow._auto_update_beta`).
+
+## Релиз
+
+1. Поднять `__version__` в `vesper/__init__.py` (CI проверяет, что совпадает с тегом).
+2. Обновить ROADMAP.md (отметить сделанное), закоммитить, запушить (после «да»).
+3. `gh release create vX.Y.Z --title ... --notes-file ...` (после «да»). GitHub Actions соберёт
+   `VesperSetup-X.Y.Z.exe` и `Vesper-X.Y.Z-portable.exe` и прикрепит к релизу.
+4. Теги не перемещать. Если сборка упала - починить в main и перезапустить
+   `gh workflow run release.yml --ref main -f tag=vX.Y.Z`.
