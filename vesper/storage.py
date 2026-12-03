@@ -40,12 +40,14 @@ class UserState:
     plan: list[PlanEntry] = field(default_factory=list)
     allow_craft: bool = True
     onboarded: bool = False  # видел ли окно знакомства
+    skip_version: str = ""  # тег релиза, о котором просили больше не напоминать
 
     def to_json(self) -> dict:
         return {
             "version": STATE_VERSION,
             "allow_craft": self.allow_craft,
             "onboarded": self.onboarded,
+            "skip_version": self.skip_version,
             "inventory": {str(k): v for k, v in sorted(self.inventory.items()) if v},
             "plan": [asdict(e) for e in self.plan],
         }
@@ -57,6 +59,7 @@ class UserState:
             plan=[PlanEntry.from_dict(e) for e in d.get("plan", [])],
             allow_craft=bool(d.get("allow_craft", True)),
             onboarded=bool(d.get("onboarded", False)),
+            skip_version=str(d.get("skip_version", "")),
         )
 
     def entry(self, uid: str | None) -> PlanEntry | None:

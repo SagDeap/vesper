@@ -6,7 +6,7 @@ import sys
 
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from .. import __version__
+from .. import __version__, app_update
 from ..gamedata import GameData
 from ..paths import APP_DIR, CACHE_DIR, STATE_FILE, data_file
 from ..storage import load_state, resolve_entry
@@ -18,6 +18,7 @@ from .update_dialog import UpdateDialog
 
 
 def run() -> int:
+    app_update.cleanup_old(sys.argv)
     app = QApplication(sys.argv)
     app.setApplicationName("Vesper")
     app.setApplicationVersion(__version__)

@@ -23,11 +23,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import __version__, updater
+from .. import __version__, app_update, updater
 from ..allocate import allocate
 from ..gamedata import GameData
 from ..storage import UserState, requirements_for, resolve_entry, save_state
 from .icons import IconStore, svg_icon, svg_pixmap
+from .app_update_dialog import AppUpdateDialog, UpdateChecker
 from .icon_download import IconDownloadDialog
 from .import_dialog import ImportDialog
 from .inventory_tab import InventoryTab
@@ -64,6 +65,7 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(1100, 680)
         self._styled = False
         self._beta_worker: BetaWorker | None = None
+        self._update_checker: UpdateChecker | None = None
 
         central = QWidget()
         root = QHBoxLayout(central)
@@ -146,6 +148,7 @@ class MainWindow(QMainWindow):
             ("Открыть папку с данными", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.app_dir)))),
             (None, None),
             ("Как пользоваться", self.show_onboarding),
+            ("Проверить обновления", lambda: self.check_app_update(manual=True)),
             ("О программе", self._about),
         ):
             if text is None:
@@ -232,6 +235,8 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(1500, self._auto_update_beta)
             if not self.state.onboarded:
                 QTimer.singleShot(250, self._first_run)
+            if app_update.install_kind() or app_update.LATEST_URL != app_update.DEFAULT_URL:
+                QTimer.singleShot(4000, self.check_app_update)  # из исходников не дёргаем GitHub на каждом запуске
 
     # --- знакомство
 
@@ -254,6 +259,49 @@ class MainWindow(QMainWindow):
         elif dlg.choice == ADD:
             self._go(0)
             self.plan.add_character()
+
+    # --- новая версия программы
+
+    def check_app_update(self, manual: bool = False):
+        if self._update_checker is not None:
+            return
+        self._update_checker = checker = UpdateChecker(self)
+        checker.found.connect(lambda release: self._on_app_update(release, manual))
+        if manual:
+            checker.latest.connect(lambda: QMessageBox.information(
+                self, "Обновления", f"У вас последняя версия: Vesper {__version__}."))
+            checker.failed.connect(lambda error: QMessageBox.warning(
+                self, "Обновления", f"Не получилось проверить обновления:\n{error}"))
+        for signal in (checker.found, checker.latest, checker.failed):
+            signal.connect(self._forget_checker)
+        checker.check()
+
+    def _forget_checker(self, *_):
+        if self._update_checker is not None:
+            self._update_checker.deleteLater()
+            self._update_checker = None
+
+    def _on_app_update(self, release, manual: bool):
+        if not manual and release.tag == self.state.skip_version:
+            return
+        if QApplication.activeModalWidget() is not None:  # не перебиваем знакомство или импорт
+            QTimer.singleShot(5000, lambda: self._on_app_update(release, manual))
+            return
+        kind = app_update.install_kind()
+        dlg = AppUpdateDialog(self, release, kind)
+        dlg.exec()
+        if dlg.skipped:
+            self.state.skip_version = release.tag
+            self._on_changed()
+        if dlg.ready is None:
+            return
+        self.save()
+        try:
+            app_update.launch(kind, dlg.ready)
+        except OSError as exc:
+            QMessageBox.warning(self, "Обновление", f"Не получилось запустить {dlg.ready.name}:\n{exc}")
+            return
+        self.close()
 
     # --- тихое обновление беты при запуске
 

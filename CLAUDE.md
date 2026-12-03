@@ -50,6 +50,11 @@ cd capture && cargo test --release --locked      # тесты помощника
   `helper.log`, `stop`. Протокол, коды выхода и что делать после патча игры - в `capture/README.md`.
   В тестах помощника заменяет `tests/fake_capture.py`.
 - `vesper/netcheck.py` - проверка, не идёт ли трафик игры через VPN (TUN-адаптеры ломают захват).
+- `vesper/app_update.py` + `vesper/ui/app_update_dialog.py` - обновление программы: при запуске (только в exe)
+  спрашивает GitHub о последнем релизе. Установленная версия качает установщик и запускает его с
+  `/SILENT /RELAUNCH=1` (в `Vesper.iss` это `IsRelaunch`), переносная качает новый exe рядом и запускает его
+  с `--cleanup-old <старый exe>`. Перед запуском чистим переменные `_PYI_*`, иначе новый onefile-exe
+  возьмёт временную папку старого. `VESPER_UPDATE_URL` подменяет адрес API для проверки.
 - `vesper/paths.py` - пути. В exe данные лежат рядом с ним (portable), если папка не пишется - `%APPDATA%\Vesper`.
   `data_file()` берёт обновлённый файл, иначе вшитый.
 - `vesper/ui/` - интерфейс: `theme.py` (токены цветов, QSS, тёмный заголовок окна), `widgets.py` (общие виджеты),
@@ -80,6 +85,7 @@ cd capture && cargo test --release --locked      # тесты помощника
 
 1. Поднять `__version__` в `vesper/__init__.py` (CI проверяет, что совпадает с тегом).
 2. Обновить ROADMAP.md (отметить сделанное), закоммитить, запушить (после «да»).
+   Текст релиза пишется для людей: его показывает окно обновления в самой программе (Markdown).
 3. `gh release create vX.Y.Z --title ... --notes-file ...` (после «да»). GitHub Actions соберёт
    `VesperSetup-X.Y.Z.exe` и `Vesper-X.Y.Z-portable.exe` и прикрепит к релизу.
 4. Теги не перемещать. Если сборка упала - починить в main и перезапустить

@@ -43,6 +43,9 @@ If you don't want to install anything, get `Vesper-<version>-portable.exe`: it k
 Windows may warn you that the app is unknown, because the .exe is not signed yet.
 Click "More info", then "Run anyway".
 
+You don't need to update by hand: on startup Vesper checks for a new version and offers to install it,
+keeping your plan and inventory. To check manually, use the "Ещё" (More) menu.
+
 Running from source (Python 3.10+):
 
 ```bash

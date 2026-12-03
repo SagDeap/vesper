@@ -53,10 +53,18 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppExe}"; Parameters: "--download-icons"; StatusMsg: "Загрузка иконок…"; Tasks: downloadicons; Flags: runasoriginaluser waituntilterminated
+Filename: "{app}\{#AppExe}"; Parameters: "--download-icons"; StatusMsg: "Загрузка иконок…"; Tasks: downloadicons; Flags: runasoriginaluser waituntilterminated; Check: not IsRelaunch
 Filename: "{app}\{#AppExe}"; Description: "Запустить {#AppName}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; обновление из самого Vesper: тихая установка с /RELAUNCH=1, после неё открываем программу снова
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsRelaunch
 
 [UninstallDelete]
 ; кеш иконок и скачанная база восстанавливаются сами; план (user_data.json) не трогаем
 Type: filesandordirs; Name: "{app}\cache"
 Type: filesandordirs; Name: "{app}\data"
+
+[Code]
+function IsRelaunch: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:relaunch|0}') = '1');
+end;
