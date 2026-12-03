@@ -124,8 +124,11 @@ class CaptureRunTest(unittest.TestCase):
         run = capture.CaptureRun(FAKE)
         self.addCleanup(run.cleanup)
         acl = subprocess.run(["icacls", str(run.dir)], capture_output=True, text=True).stdout
-        self.assertIn(os.environ["USERNAME"].lower(), acl.lower())
-        self.assertIn("(I)", acl)  # права унаследованы от TEMP, а не заменены
+        acl = acl.replace(str(run.dir), "")  # в пути тоже бывает имя пользователя
+        # у самого пользователя (а не у «Прав владельца») есть доступ, и он переходит на файлы внутри
+        user_lines = [line for line in acl.splitlines() if os.environ["USERNAME"].lower() in line.lower()]
+        self.assertTrue(user_lines, acl)
+        self.assertTrue(any("(OI)" in line for line in user_lines), acl)
 
     def test_every_error_code_has_text(self):
         for code in (capture.NOT_ADMIN, capture.CAPTURE_FAILED, capture.NO_GAME, capture.NEED_RELOGIN,
