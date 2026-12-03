@@ -45,7 +45,7 @@ Name: "downloadicons"; Description: "Сразу скачать все иконк
 [Files]
 Source: "..\dist\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 ; помощник импорта из игры: рядом с Vesper.exe, чтобы окно UAC показывало понятный путь
-Source: "..\capture	argeteleaseesper-capture.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\capture\target\release\vesper-capture.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\capture\THIRD_PARTY_LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
