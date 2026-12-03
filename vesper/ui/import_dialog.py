@@ -65,7 +65,7 @@ class ImportDialog(QDialog):
         self._started_at = 0.0
         self._route: RouteInfo | None = None
         self.setWindowTitle("Импорт из игры")
-        self.resize(700, 780)
+        self.resize(700, 600)  # предпросмотр появится позже, тогда окно станет выше
         self.setAcceptDrops(True)
 
         lay = QVBoxLayout(self)
@@ -525,6 +525,8 @@ class ImportDialog(QDialog):
             return
         self.preview_card.setVisible(True)
         self.spacer.setVisible(False)
+        if self.height() < 780:
+            self.resize(self.width(), 780)
         self.apply_btn.setEnabled(True)
         skipped = len(imp.skipped_materials)
         mora = imp.materials.get(MORA)

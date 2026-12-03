@@ -27,7 +27,7 @@ What it does:
 - splits your inventory by priority: the first target in the list takes everything it needs, the rest goes to the next ones;
 - fills shortages with alchemy along 2★ → 3★ → 4★ chains and counts the Mora it costs;
 - includes beta characters and weapons (from leaks), and keeps the beta data up to date by itself;
-- imports your inventory and character levels from the game through Irminsul or any GOOD file.
+- pulls your inventory, character levels and Mora straight from the game, no third-party tools needed; GOOD files work too.
 
 What comes next is in [ROADMAP.md](ROADMAP.md) (in Russian).
 
@@ -77,23 +77,38 @@ Everything is saved automatically. `Ctrl+1/2/3` switch screens, `Delete` removes
 
 ## Importing from the game
 
-The easiest way is [Irminsul](https://github.com/konkers/irminsul/releases/latest): it reads the game's network
-traffic and exports your inventory and characters.
+On the "Склад" (Inventory) screen press "Импорт из игры" (Import from the game), then "Начать" (Start), and log
+into the game. Vesper picks up your inventory, character levels and talents, weapons and Mora by itself.
 
-1. Turn off your VPN (Irminsul can't see anything through the tunnel) and close the game.
-2. Run Irminsul, it will ask for administrator rights. Press ▶ in the "Packet Capture" section.
-3. Start the game and enter the world.
-4. When Irminsul shows green checkmarks, copy the export to the clipboard.
-5. In Vesper, open "Склад" → "Импорт из игры" → "Вставить из буфера" (Paste from clipboard).
+1. Press "Начать". Windows will ask whether `vesper-capture.exe` may run with administrator rights: listening
+   to the network isn't allowed without them.
+2. Start the game and enter the world. If the game is already running, log out to the title screen through
+   the Paimon menu and log in again: the game only receives its encryption keys when you log in.
+3. A few seconds after you log in, checkmarks appear, followed by a preview: how many materials will be loaded
+   and whose levels and talents in the plan will be updated. Then press "Импортировать" (Import).
 
-Before importing, Vesper shows what will change: how many materials will be loaded and whose levels
-and talents in the plan will be updated.
+![Import window: Vesper is waiting for the game, inventory and characters are already received](docs/screenshots/import.png)
 
-![Import window: Irminsul instructions, VPN check and a preview of the changes](docs/screenshots/import.png)
+How it works: a small helper uses PktMon, which is built into Windows, to get a copy of the game's network
+packets and decrypts them the same way [Irminsul](https://github.com/konkers/irminsul) does; it is built on
+Irminsul's code. The capture is passive: the helper sends nothing to the game or the server and doesn't touch
+the game's memory. It exits on its own as soon as it has the data. It is still a third-party tool that reads
+the game's traffic, so it's up to you whether to use it.
 
-A file from [Inventory Kamera](https://github.com/Andrewthe13th/Inventory_Kamera) or any other tool that saves
-in the GOOD format works too: open it with the button or just drop it into the import window.
-Irminsul and Inventory Kamera are third-party tools, it's up to you whether to use them.
+If it doesn't work:
+
+- **VPN.** The game's traffic may be invisible through a tunnel. Turn off your VPN or exclude GenshinImpact.exe
+  from it. The import window warns you when it notices a VPN.
+- **RSC.** Many network cards (often Realtek) coalesce incoming packets, and Windows loses part of the data.
+  The "disable RSC during import" option is on by default: Vesper turns RSC off while capturing and restores it
+  afterwards.
+- **Game patches.** After a game update the import may stop working for a few days until a new Vesper version
+  is out.
+
+As a fallback you can use a GOOD file: an export from Irminsul,
+[Inventory Kamera](https://github.com/Andrewthe13th/Inventory_Kamera) (it scans the screen) or another tool.
+In the import window open "Или загрузить файл GOOD" (Or load a GOOD file) or just drop the file into the window.
+These are third-party tools, it's up to you whether to use them.
 
 ## Where the data comes from
 
