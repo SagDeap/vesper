@@ -41,6 +41,11 @@ class UserState:
     allow_craft: bool = True
     onboarded: bool = False  # видел ли окно знакомства
     skip_version: str = ""  # тег релиза, о котором просили больше не напоминать
+    server: str = "eu"  # от сервера зависит, когда в игре начинается новый день
+    resin_per_day: int = 200
+    resin_now: int = 0  # запас смолы: оригинальная сейчас, густая и хрупкая (с мимолётной) в штуках
+    condensed_resin: int = 0
+    fragile_resin: int = 0
 
     def to_json(self) -> dict:
         return {
@@ -48,6 +53,11 @@ class UserState:
             "allow_craft": self.allow_craft,
             "onboarded": self.onboarded,
             "skip_version": self.skip_version,
+            "server": self.server,
+            "resin_per_day": self.resin_per_day,
+            "resin_now": self.resin_now,
+            "condensed_resin": self.condensed_resin,
+            "fragile_resin": self.fragile_resin,
             "inventory": {str(k): v for k, v in sorted(self.inventory.items()) if v},
             "plan": [asdict(e) for e in self.plan],
         }
@@ -60,6 +70,11 @@ class UserState:
             allow_craft=bool(d.get("allow_craft", True)),
             onboarded=bool(d.get("onboarded", False)),
             skip_version=str(d.get("skip_version", "")),
+            server=str(d.get("server", "eu")),
+            resin_per_day=int(d.get("resin_per_day", 200)),
+            resin_now=int(d.get("resin_now", 0)),
+            condensed_resin=int(d.get("condensed_resin", 0)),
+            fragile_resin=int(d.get("fragile_resin", 0)),
         )
 
     def entry(self, uid: str | None) -> PlanEntry | None:

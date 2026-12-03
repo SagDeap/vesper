@@ -53,6 +53,7 @@ class Material:
     sources: tuple[str, ...] = ()
     week: int = 0
     beta: bool = False
+    domain: str = ""  # ключ подземелья, где падает (книги и материалы оружия)
 
     @property
     def sort_key(self) -> tuple:
@@ -61,6 +62,27 @@ class Material:
     @property
     def weekdays(self) -> str:
         return WEEKDAYS.get(self.week, "")
+
+
+@dataclass(frozen=True)
+class Domain:
+    key: str
+    name: str
+    name_en: str
+    place: str  # вход на карте
+    place_en: str
+    region: str
+    region_en: str
+    kind: str  # "talent" | "weapon"
+
+
+@dataclass(frozen=True)
+class Boss:
+    key: str
+    name: str
+    name_en: str
+    weekly: bool
+    drops: tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -129,8 +151,9 @@ def _material(mid: str, m: dict, week: int) -> Material:
         family=m["sort"][0],
         tier=m["sort"][1],
         sources=tuple(m.get("sources", ())),
-        week=week,
+        week=m.get("week") or week,
         beta=m.get("beta", False),
+        domain=m.get("domain", ""),
     )
 
 
@@ -184,6 +207,17 @@ class GameData:
                 if int(mid) not in self.materials:
                     self.materials[int(mid)] = _material(mid, m, weekdays.get(int(mid), 0))
 
+        self.domains: dict[str, Domain] = {}
+        self.bosses: dict[str, Boss] = {}
+        for source in (released, beta):
+            for key, d in source.get("domains", {}).items():
+                self.domains.setdefault(key, Domain(
+                    key, d["name"], d.get("name_en", d["name"]), d.get("place", ""), d.get("place_en", ""),
+                    d.get("region", ""), d.get("region_en", ""), d.get("kind", "talent"),
+                ))
+            for key, b in source.get("bosses", {}).items():
+                self.bosses.setdefault(key, Boss(key, b["name"], b["name_en"], b["weekly"], tuple(b["drops"])))
+
         self.crafts: dict[int, Craft] = {}
         for source in (released, beta):
             for dst, r in source.get("crafts", {}).items():
@@ -229,6 +263,11 @@ class GameData:
             m = Material(mid, f"#{mid}", f"#{mid}", 1, f"UI_ItemIcon_{mid}", "other", mid, 0)
             self.materials[mid] = m
         return m
+
+    @cached_property
+    def boss_of(self) -> dict[int, Boss]:
+        """Материал босса -> босс, который его роняет."""
+        return {mid: b for b in self.bosses.values() for mid in b.drops}
 
     @cached_property
     def _upgrades(self) -> dict[int, int]:

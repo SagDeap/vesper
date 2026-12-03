@@ -26,6 +26,9 @@ What it does:
 - counts materials for levels, ascensions and talents, including Mora and EXP books;
 - splits your inventory by priority: the first target in the list takes everything it needs, the rest goes to the next ones;
 - fills shortages with alchemy along 2★ → 3★ → 4★ chains and counts the Mora it costs;
+- tells you what to farm today: which domains are open and which talent books and weapon materials you lack,
+  plus weekly bosses;
+- turns what is missing into resin: how many domain, boss and Ley Line runs and how many days that takes;
 - includes beta characters and weapons (from leaks), and keeps the beta data up to date by itself;
 - pulls your inventory, character levels and Mora straight from the game, no third-party tools needed; GOOD files work too.
 
@@ -76,7 +79,14 @@ It also has the crafting steps in order, a farming list with domain days and wha
 
 ![Allocation screen: the Tsaritsa from the beta has everything she needs, some materials are crafted, the crafting list is on the right](docs/screenshots/allocation.png)
 
-Everything is saved automatically. `Ctrl+1/2/3` switch screens, `Delete` removes the selected target.
+"Сегодня" (Today) shows which domains are open on the selected day (in your server's time, the day changes at 04:00)
+and how many talent books and weapon materials from them you still need, with weekly bosses below. On the right
+is the resin for the whole plan: domain, boss and Ley Line runs, counting alchemy and the Mora that drops along
+the way. Set how much resin you spend per day (200 by default) and what you have stored: condensed, fragile and
+transient resin. Condensed resin claims 3 rewards per run, so you need fewer runs for the same resin.
+Drops are averages, so this is an estimate.
+
+Everything is saved automatically. `Ctrl+1/2/3/4` switch screens, `Delete` removes the selected target.
 
 ## Importing from the game
 

@@ -69,6 +69,10 @@ cd capture && cargo test --release --locked      # тесты помощника
 - `vesper/capture.py` + `capture/` - встроенный импорт из игры. Помощник на Rust (основа Irminsul и
   auto-artifactarium, `capture/vendor/`) запускается через UAC и общается файлами: `status.jsonl`, `result.json`,
   `helper.log`, `stop`. Протокол, коды выхода и что делать после патча игры - в `capture/README.md`.
+- `vesper/farming.py` - вкладка «Сегодня» и смола: дни подземелий по серверу (сброс в 04:00), задачи фарма
+  из результата распределения, забеги с алхимией и Сном мечты, раскладка по дням с густой смолой.
+  Средние выпадения (8 уровень мира) взяты из Snap Hutao, источники - в комментарии у констант.
+  Подземелья и боссы берутся из `released.json` (`domains`, `bosses`, у материалов - `week` и `domain`).
 - `vesper/netcheck.py` - проверка, не идёт ли трафик игры через VPN (TUN-адаптеры ломают захват).
 - `vesper/app_update.py` + `vesper/ui/app_update_dialog.py` - обновление программы: при запуске (только в exe)
   спрашивает GitHub о последнем релизе. Установленная версия качает установщик и запускает его с
@@ -78,7 +82,7 @@ cd capture && cargo test --release --locked      # тесты помощника
 - `vesper/paths.py` - пути. В exe данные лежат рядом с ним (portable), если папка не пишется - `%APPDATA%\Vesper`.
   `data_file()` берёт обновлённый файл, иначе вшитый.
 - `vesper/ui/` - интерфейс: `theme.py` (токены цветов, QSS, тёмный заголовок окна), `widgets.py` (общие виджеты),
-  `main_window.py`, вкладки `plan_tab.py`, `inventory_tab.py`, `result_tab.py`, диалоги.
+  `main_window.py`, вкладки `plan_tab.py`, `inventory_tab.py`, `result_tab.py`, `today_tab.py`, диалоги.
   `onboarding.py` - знакомство при первом запуске (показывается, пока `UserState.onboarded` ложно
   и план со складом пусты; снова - «Ещё» → «Как пользоваться»).
 - `installer/Vesper.iss` - Inno Setup, `Vesper.spec` - PyInstaller onefile.

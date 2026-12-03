@@ -35,11 +35,12 @@ from .inventory_tab import InventoryTab
 from .onboarding import ADD, IMPORT, OnboardingDialog
 from .plan_tab import PlanTab
 from .result_tab import ResultTab
+from .today_tab import TodayTab
 from .theme import ACCENT, FAINT, GREEN, MUTED, TEXT, style_window
 from .update_dialog import UpdateDialog
 from .widgets import Toggle, button, label
 
-NAV = (("План", "plan"), ("Склад", "box"), ("Распределение", "pie"))
+NAV = (("План", "plan"), ("Склад", "box"), ("Распределение", "pie"), ("Сегодня", "calendar"))
 
 
 class BetaWorker(QThread):
@@ -194,10 +195,12 @@ class MainWindow(QMainWindow):
         self.plan = PlanTab(self.gd, self.state, self.icons)
         self.inventory = InventoryTab(self.gd, self.state, self.icons)
         self.result = ResultTab(self.gd, self.state, self.icons)
-        for page in (self.plan, self.inventory, self.result):
+        self.today = TodayTab(self.gd, self.state, self.icons)
+        for page in (self.plan, self.inventory, self.result, self.today):
             self.stack.addWidget(page)
         self.plan.changed.connect(self._on_changed)
         self.inventory.changed.connect(self._on_changed)
+        self.today.changed.connect(self._on_changed)
         self.inventory.import_requested.connect(self.open_import)
         self._go(max(current, 0))
         self._update_version_label()
@@ -355,6 +358,7 @@ class MainWindow(QMainWindow):
         self.plan.set_result(result)
         self.inventory.set_plan_needs(dict(needs), dict(exp_needs))
         self.result.show_result(result)
+        self.today.set_result(result)
 
     # --- сохранение
 

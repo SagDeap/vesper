@@ -48,6 +48,8 @@ SKIP_CHARACTERS = {"aether", "lumine", "manekin", "manekina"}
 SKIP_CHARACTER_IDS = {10000005, 10000007, 10000117, 10000118}
 TRAVELER_ELEMENTS = ["anemo", "geo", "electro", "dendro", "hydro", "pyro", "cryo"]
 TIERED_GROUPS = {"gem", "book", "common", "elite", "weapon"}
+# Подземелья открыты Пн/Чт, Вт/Пт или Ср/Сб (и все - в воскресенье): группа по первому дню
+WEEK_GROUPS = {"Monday": 1, "Tuesday": 2, "Wednesday": 3}
 
 # В бета-данных нет русского языка - имена, которые уже известны по утечкам.
 BETA_NAMES_RU = {
@@ -284,6 +286,12 @@ def build_released(raw: dict, pkg: dict) -> dict:
             "sort": [base, depth],
             "sources": m_ru.get("sources", []),
         }
+        if m_en.get("daysOfWeek") and m_en.get("dropDomainName"):
+            materials[str(mid)]["week"] = WEEK_GROUPS.get(m_en["daysOfWeek"][0], 0)
+            materials[str(mid)]["domain"] = slug(m_en["dropDomainName"])
+
+    domains = build_domains(en, ru)
+    bosses = build_bosses(en, ru, materials)
 
     # типичная мора за крафт по (группа, редкость результата) - для новых материалов из беты
     mora_votes: dict[str, Counter] = defaultdict(Counter)
@@ -301,9 +309,66 @@ def build_released(raw: dict, pkg: dict) -> dict:
         "materials": materials,
         "crafts": {str(k): v for k, v in sorted(recipes.items())},
         "craft_mora": craft_mora,
+        "domains": domains,
+        "bosses": bosses,
         "characters": characters,
         "weapons": weapons,
     }
+
+
+def _domain_title(name: str) -> str:
+    """«Domain of Mastery: Frosted Altar» -> «Frosted Altar»: в русских данных приставки разные."""
+    return name.split(": ", 1)[-1]
+
+
+def build_domains(en: dict, ru: dict) -> dict:
+    """Подземелья книг и материалов оружия: название, где вход и регион. Дни - у материалов (поле week)."""
+    domains_en = {d["id"]: d for d in en["domains"].values()}
+    domains_ru = {d["id"]: d for d in ru["domains"].values()}
+    materials_ru = {m["id"]: m for m in ru["materials"].values()}
+    domains = {}
+    for m in en["materials"].values():
+        if not (m.get("dropDomainName") and m.get("daysOfWeek")):
+            continue
+        key = slug(m["dropDomainName"])
+        if key in domains:
+            continue
+        d_en, d_ru = domains_en.get(m.get("dropDomainId"), {}), domains_ru.get(m.get("dropDomainId"), {})
+        domains[key] = {
+            "name": _domain_title(materials_ru.get(m["id"], {}).get("dropDomainName") or m["dropDomainName"]),
+            "name_en": _domain_title(m["dropDomainName"]),
+            "place": d_ru.get("entranceName") or d_en.get("entranceName", ""),
+            "place_en": d_en.get("entranceName", ""),
+            "region": d_ru.get("regionName") or d_en.get("regionName", ""),
+            "region_en": d_en.get("regionName", ""),
+            "kind": "talent" if d_en.get("domainType") == "UI_ABYSSUS_AVATAR_PROUD" else "weapon",
+        }
+    return dict(sorted(domains.items()))
+
+
+def build_bosses(en: dict, ru: dict, materials: dict) -> dict:
+    """Боссы и еженедельные боссы с их материалами. Враги с одинаковым дропом (два вишапа) - одна запись."""
+    enemies_ru = {e["id"]: e for e in ru["enemies"].values()}
+    bosses: dict[str, dict] = {}
+    by_drops: dict[tuple, str] = {}
+    for e in en["enemies"].values():
+        drops = [r["id"] for r in e.get("rewardPreview", [])
+                 if materials.get(str(r["id"]), {}).get("group") in ("boss", "weekly")]
+        if not drops:
+            continue
+        name_ru = enemies_ru.get(e["id"], {}).get("name") or e["name"]
+        if (key := by_drops.get(tuple(drops))) is not None:
+            bosses[key]["name"] += f" / {name_ru}"
+            bosses[key]["name_en"] += f" / {e['name']}"
+            continue
+        key = by_drops[tuple(drops)] = slug(e["name"])
+        bosses[key] = {
+            "name": name_ru,
+            "name_en": e["name"],
+            "weekly": materials[str(drops[0])]["group"] == "weekly",
+            "drops": drops,
+        }
+    return dict(sorted(bosses.items()))
 
 
 def update_released(progress: Progress, force: bool = False) -> dict:
