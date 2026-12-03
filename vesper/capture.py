@@ -13,6 +13,7 @@ from __future__ import annotations
 import ctypes
 import json
 import os
+import secrets
 import shutil
 import subprocess
 import sys
@@ -131,6 +132,20 @@ def parse_events(text: str) -> list[dict]:
     return events
 
 
+def make_workdir() -> Path:
+    """Папка для файлов обмена. Не tempfile.mkdtemp: с Python 3.13 он закрывает папку правами
+    «только владелец», а владелец файлов, созданных помощником с правами администратора, - группа
+    «Администраторы». Тогда Vesper без прав администратора не может их прочитать."""
+    base = Path(tempfile.gettempdir())
+    while True:
+        path = base / f"vesper-capture-{os.getpid()}-{secrets.token_hex(4)}"
+        try:
+            path.mkdir()  # обычные унаследованные права TEMP: у пользователя доступ к файлам внутри
+            return path
+        except FileExistsError:
+            continue
+
+
 class CaptureRun:
     """Один запуск помощника: папка с файлами, процесс и чтение событий по мере появления."""
 
@@ -140,7 +155,7 @@ class CaptureRun:
         self.timeout = timeout
         self.disable_rsc = disable_rsc
         self.launcher = launcher or launch_elevated
-        self.dir = workdir or Path(tempfile.mkdtemp(prefix="vesper-capture-"))
+        self.dir = workdir or make_workdir()
         self.status_path = self.dir / "status.jsonl"
         self.result_path = self.dir / "result.json"
         self.log_path = self.dir / "helper.log"
@@ -149,6 +164,7 @@ class CaptureRun:
         self._offset = 0
         self._process: Process | None = None
         self._code: int | None = None
+        self.unreadable = False  # файлы помощника есть, а прочитать их не дают права
 
     def args(self) -> list[str]:
         args = ["--out", str(self.result_path), "--status", str(self.status_path), "--log", str(self.log_path),
@@ -167,6 +183,9 @@ class CaptureRun:
             with open(self.status_path, "rb") as f:
                 f.seek(self._offset)
                 chunk = f.read()
+        except PermissionError:
+            self.unreadable = True
+            return []
         except OSError:
             return []
         end = chunk.rfind(b"\n") + 1
