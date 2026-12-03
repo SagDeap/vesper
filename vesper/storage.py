@@ -39,11 +39,13 @@ class UserState:
     inventory: dict[int, int] = field(default_factory=dict)
     plan: list[PlanEntry] = field(default_factory=list)
     allow_craft: bool = True
+    onboarded: bool = False  # видел ли окно знакомства
 
     def to_json(self) -> dict:
         return {
             "version": STATE_VERSION,
             "allow_craft": self.allow_craft,
+            "onboarded": self.onboarded,
             "inventory": {str(k): v for k, v in sorted(self.inventory.items()) if v},
             "plan": [asdict(e) for e in self.plan],
         }
@@ -54,6 +56,7 @@ class UserState:
             inventory={int(k): int(v) for k, v in d.get("inventory", {}).items()},
             plan=[PlanEntry.from_dict(e) for e in d.get("plan", [])],
             allow_craft=bool(d.get("allow_craft", True)),
+            onboarded=bool(d.get("onboarded", False)),
         )
 
     def entry(self, uid: str | None) -> PlanEntry | None:

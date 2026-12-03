@@ -651,7 +651,7 @@ class PlanTab(QWidget):
         split.setStretchFactor(1, 1)
         split.setSizes([430, 820])
 
-        self.add_char.clicked.connect(self._add_character)
+        self.add_char.clicked.connect(self.add_character)
         self.add_weapon.clicked.connect(self._add_weapon)
         self.up.clicked.connect(lambda: self._move(-1))
         self.down.clicked.connect(lambda: self._move(1))
@@ -742,7 +742,7 @@ class PlanTab(QWidget):
         self.list.viewport().update()
         self.changed.emit()
 
-    def _add_character(self):
+    def add_character(self):
         in_plan = {e.key: e.uid for e in self.state.plan if e.kind == "character"}
         key = pick_character(self, self.gd, self.icons, set(in_plan))
         if not key:

@@ -31,6 +31,7 @@ from .icons import IconStore, svg_icon, svg_pixmap
 from .icon_download import IconDownloadDialog
 from .import_dialog import ImportDialog
 from .inventory_tab import InventoryTab
+from .onboarding import ADD, IMPORT, OnboardingDialog
 from .plan_tab import PlanTab
 from .result_tab import ResultTab
 from .theme import ACCENT, FAINT, GREEN, MUTED, TEXT, style_window
@@ -143,6 +144,8 @@ class MainWindow(QMainWindow):
             (None, None),
             ("Скачать все иконки…", lambda: IconDownloadDialog(self, self.gd, self.icons).exec()),
             ("Открыть папку с данными", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.app_dir)))),
+            (None, None),
+            ("Как пользоваться", self.show_onboarding),
             ("О программе", self._about),
         ):
             if text is None:
@@ -227,6 +230,30 @@ class MainWindow(QMainWindow):
             self._styled = True
             style_window(self)
             QTimer.singleShot(1500, self._auto_update_beta)
+            if not self.state.onboarded:
+                QTimer.singleShot(250, self._first_run)
+
+    # --- знакомство
+
+    def _first_run(self):
+        if self.state.plan or self.state.inventory:  # обновились со старой версии и уже знают, что к чему
+            self.state.onboarded = True
+            self.save()
+            return
+        self.show_onboarding()
+
+    def show_onboarding(self):
+        dlg = OnboardingDialog(self, self.gd, self.icons, self.state.allow_craft)
+        dlg.exec()
+        self.state.onboarded = True
+        self.allow_craft.setChecked(dlg.allow_craft)
+        self._on_changed()
+        if dlg.choice == IMPORT:
+            self._go(1)
+            self.open_import()
+        elif dlg.choice == ADD:
+            self._go(0)
+            self.plan.add_character()
 
     # --- тихое обновление беты при запуске
 

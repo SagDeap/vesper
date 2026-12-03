@@ -73,6 +73,8 @@ QFrame#card {{ background: {SURFACE}; border: 1px solid {BORDER}; border-radius:
 QFrame#chip {{ background: {SURFACE_2}; border: 1px solid transparent; border-radius: 12px; }}
 QFrame#chip:hover {{ border-color: {BORDER_2}; }}
 QFrame#row {{ background: {SURFACE_2}; border-radius: 12px; }}
+QFrame#choice {{ background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 16px; }}
+QFrame#choice:hover, QFrame#choice:focus {{ background: {SURFACE_2}; border-color: {ACCENT}; }}
 QFrame#segmented {{ background: {SURFACE_2}; border: 1px solid {BORDER}; border-radius: 12px; }}
 
 QPushButton {{
