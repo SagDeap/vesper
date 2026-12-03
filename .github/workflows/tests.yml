@@ -17,3 +17,14 @@ jobs:
       # Тесты расчётов не используют Qt - зависимости не нужны
       - name: Unit tests
         run: python -m unittest discover -s tests -t . -v
+
+  # Помощник импорта из игры: тесты разбора пакетов и сборка exe
+  capture:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Cargo tests
+        working-directory: capture
+        run: cargo test --release --locked

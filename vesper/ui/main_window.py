@@ -136,7 +136,7 @@ class MainWindow(QMainWindow):
         more = button("Ещё", "ghost", svg_icon("more", MUTED, 16))
         menu = QMenu(more)
         for text, slot in (
-            ("Импорт склада из игры (GOOD)…", self.open_import),
+            ("Импорт склада из игры…", self.open_import),
             (None, None),
             ("Экспорт плана и склада…", self._export),
             ("Импорт плана и склада…", self._import),

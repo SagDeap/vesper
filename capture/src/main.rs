@@ -1,0 +1,352 @@
+//! vesper-capture: ждёт входа в Genshin Impact, читает из трафика склад, персонажей и мору и пишет
+//! их в формате GOOD. Захват пассивный: помощник только слушает копию пакетов через встроенный в
+//! Windows PktMon и ничего не отправляет ни игре, ни серверу. Нужны права администратора.
+//!
+//! Основа - Irminsul (github.com/konkers/irminsul) и auto-artifactarium, обе под MIT.
+//! Коды выхода - в session::Outcome, события - строки JSON (см. status.rs и vesper/capture.py).
+
+mod export;
+mod logging;
+mod matchers;
+mod session;
+mod status;
+
+#[cfg(windows)]
+mod rsc;
+#[cfg(windows)]
+mod win;
+
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::time::Duration;
+
+use serde_json::json;
+
+use crate::logging::Logger;
+use crate::session::Outcome;
+use crate::status::Status;
+
+const USAGE: &str = "\
+vesper-capture - импорт склада Genshin Impact для Vesper (нужны права администратора)
+
+  --out FILE         куда записать GOOD JSON (по умолчанию stdout)
+  --status FILE      куда писать события по строке JSON (по умолчанию stderr)
+  --log FILE         подробный журнал для разбора проблем
+  --stop-file FILE   выйти, когда появится этот файл
+  --parent-pid PID   выйти, когда закроется этот процесс
+  --timeout SEC      сколько ждать входа в игру (по умолчанию 600)
+  --disable-rsc      на время захвата выключить RSC на сетевой карте
+
+Запустите помощник, потом игру, и войдите в мир. Если игра уже запущена, выйдите
+через меню Паймон на экран входа и войдите снова.";
+
+struct Args {
+    out: Option<PathBuf>,
+    status: Option<PathBuf>,
+    log: Option<PathBuf>,
+    stop_file: Option<PathBuf>,
+    parent_pid: Option<u32>,
+    timeout: Duration,
+    disable_rsc: bool,
+}
+
+fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
+    let mut args = Args {
+        out: None,
+        status: None,
+        log: None,
+        stop_file: None,
+        parent_pid: None,
+        timeout: Duration::from_secs(600),
+        disable_rsc: false,
+    };
+    while let Some(arg) = it.next() {
+        let mut value = || it.next().ok_or_else(|| format!("после {arg} нужно значение"));
+        match arg.as_str() {
+            "--out" => args.out = Some(value()?.into()),
+            "--status" => args.status = Some(value()?.into()),
+            "--log" => args.log = Some(value()?.into()),
+            "--stop-file" => args.stop_file = Some(value()?.into()),
+            "--parent-pid" => args.parent_pid = Some(value()?.parse().map_err(|_| "--parent-pid: нужно число")?),
+            "--timeout" => {
+                let secs: u64 = value()?.parse().map_err(|_| "--timeout: нужно число секунд")?;
+                args.timeout = Duration::from_secs(secs);
+            }
+            "--disable-rsc" => args.disable_rsc = true,
+            "-h" | "--help" => return Err(String::new()),
+            other => return Err(format!("непонятный аргумент: {other}")),
+        }
+    }
+    Ok(args)
+}
+
+fn main() -> ExitCode {
+    let args = match parse_args(std::env::args().skip(1)) {
+        Ok(args) => args,
+        Err(message) => {
+            if !message.is_empty() {
+                eprintln!("{message}\n");
+            }
+            eprintln!("{USAGE}");
+            return ExitCode::from(Outcome::Usage as u8);
+        }
+    };
+    let logger = logging::init(args.log.as_deref().and_then(|p| File::create(p).ok()));
+    std::panic::set_hook(Box::new(|info| tracing::error!("panic: {info}")));
+
+    let mut status = match Status::new(args.status.as_deref()) {
+        Ok(status) => status,
+        Err(e) => {
+            eprintln!("не могу открыть файл событий: {e}");
+            return ExitCode::from(Outcome::Usage as u8);
+        }
+    };
+    status.emit(json!({"event": "started", "version": env!("CARGO_PKG_VERSION")}));
+    let outcome = run(&args, &mut status, &logger);
+    logger.info(&format!("выход: {}", outcome.name()));
+    status.emit(json!({"event": "exit", "code": outcome as u8, "reason": outcome.name()}));
+    ExitCode::from(outcome as u8)
+}
+
+fn load_db() -> anyhow::Result<anime_game_data::AnimeGameData> {
+    static DATABASE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/game_data.gz"));
+    anime_game_data::AnimeGameData::new_from_reader(flate2::read::GzDecoder::new(DATABASE))
+}
+
+fn load_keys() -> anyhow::Result<std::collections::HashMap<u16, Vec<u8>>> {
+    use base64::prelude::*;
+    let keys: std::collections::HashMap<u16, String> = serde_json::from_slice(include_bytes!("../keys/gi.json"))?;
+    keys.into_iter().map(|(id, key)| Ok((id, BASE64_STANDARD.decode(key)?))).collect()
+}
+
+fn write_result(path: Option<&Path>, json: &[u8]) -> std::io::Result<()> {
+    let Some(path) = path else {
+        let mut stdout = std::io::stdout().lock();
+        stdout.write_all(json)?;
+        return stdout.flush();
+    };
+    let tmp = path.with_extension("tmp");
+    fs::write(&tmp, json)?;
+    fs::rename(&tmp, path) // окно Vesper не должно увидеть недописанный файл
+}
+
+#[cfg(not(windows))]
+fn run(_args: &Args, status: &mut Status, _logger: &Logger) -> Outcome {
+    status.error(Outcome::CaptureFailed, "захват работает только в Windows");
+    Outcome::CaptureFailed
+}
+
+#[cfg(windows)]
+fn run(args: &Args, status: &mut Status, logger: &Logger) -> Outcome {
+    if !win::is_admin() {
+        status.error(Outcome::NotAdmin, "нужны права администратора: без них Windows не даёт слушать сеть");
+        return Outcome::NotAdmin;
+    }
+    let (db, keys) = match (load_db(), load_keys()) {
+        (Ok(db), Ok(keys)) => (db, keys),
+        (Err(e), _) | (_, Err(e)) => {
+            status.error(Outcome::Internal, &format!("не загрузились таблицы игры: {e}"));
+            return Outcome::Internal;
+        }
+    };
+
+    rsc::restore_pending(win::game_running(), logger);
+    let rsc_state = if args.disable_rsc { rsc::disable(logger) } else { None };
+    if let Some(state) = &rsc_state {
+        status.emit(json!({"event": "rsc_disabled", "adapter": state.name}));
+    }
+
+    let outcome = capture(args, status, logger, &db, keys);
+
+    if let Some(state) = &rsc_state {
+        rsc::restore(state, win::game_running(), logger);
+    }
+    outcome
+}
+
+/// Пакет из PktMon в виде Ethernet-кадра. На VPN-адаптерах (TUN) заголовка Ethernet нет,
+/// а разборщик ждёт его, поэтому подставляем пустой.
+#[cfg(windows)]
+fn ethernet_frame(payload: &pktmon::PacketPayload) -> Vec<u8> {
+    match payload {
+        pktmon::PacketPayload::IP(ip) => {
+            let ethertype: [u8; 2] = if ip.first().map(|b| b >> 4) == Some(6) { [0x86, 0xDD] } else { [0x08, 0x00] };
+            let mut frame = vec![0u8; 12];
+            frame.extend_from_slice(&ethertype);
+            frame.extend_from_slice(ip);
+            frame
+        }
+        other => other.to_vec().clone(),
+    }
+}
+
+#[cfg(windows)]
+fn start_pktmon() -> std::io::Result<pktmon::Capture> {
+    use pktmon::filter::{PktMonFilter, TransportProtocol};
+    let mut capture = pktmon::Capture::new()?;
+    for port in [22101u16, 22102] {
+        capture.add_filter(PktMonFilter {
+            name: format!("Vesper UDP {port}"),
+            transport_protocol: Some(TransportProtocol::UDP),
+            port: port.into(),
+            ..PktMonFilter::default()
+        })?;
+    }
+    capture.start()?;
+    Ok(capture)
+}
+
+#[cfg(windows)]
+fn capture(
+    args: &Args,
+    status: &mut Status,
+    logger: &Logger,
+    db: &anime_game_data::AnimeGameData,
+    keys: std::collections::HashMap<u16, Vec<u8>>,
+) -> Outcome {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::sync::mpsc::RecvTimeoutError;
+    use std::time::Instant;
+
+    use auto_artifactarium::GameSniffer;
+
+    use crate::session::Session;
+
+    let mut pktmon = match start_pktmon() {
+        Ok(capture) => capture,
+        Err(e) => {
+            status.error(Outcome::CaptureFailed, &format!("PktMon не запустился: {e}"));
+            return Outcome::CaptureFailed;
+        }
+    };
+    let mut game_now = win::game_running();
+    let mut game_seen = game_now;
+    status.emit(json!({"event": "capturing", "game_running": game_now}));
+
+    let mut sniffer = GameSniffer::new().set_initial_keys(keys);
+    let mut session = Session::default();
+    let parent = args.parent_pid.and_then(win::Parent::open);
+    let started = Instant::now();
+    let mut last_check = started;
+    let mut loss_reported = false;
+
+    let outcome = loop {
+        let now = Instant::now();
+        if now.duration_since(last_check) >= Duration::from_secs(1) {
+            last_check = now;
+            let stop_requested = args.stop_file.as_deref().is_some_and(Path::exists);
+            if stop_requested || parent.as_ref().is_some_and(|p| !p.alive()) {
+                break Outcome::Cancelled;
+            }
+            let running = win::game_running();
+            if running != game_now {
+                game_now = running;
+                game_seen |= running;
+                status.emit(json!({"event": if running { "game_started" } else { "game_closed" }}));
+            }
+            if !loss_reported && logging::packet_loss() > 0 && session.packets > 0 {
+                loss_reported = true;
+                status.emit(json!({"event": "packet_loss", "count": logging::packet_loss()}));
+            }
+        }
+        if session.is_complete(now) {
+            break Outcome::Done;
+        }
+        if now.duration_since(started) >= args.timeout {
+            break session.timeout_outcome(game_seen, logging::packet_loss());
+        }
+        match pktmon.next_packet_timeout(Duration::from_millis(200)) {
+            Ok(packet) => {
+                let frame = ethernet_frame(&packet.payload);
+                match catch_unwind(AssertUnwindSafe(|| sniffer.receive_packet(frame))) {
+                    Ok(Some(game_packet)) => {
+                        for event in session.feed(game_packet, now) {
+                            status.emit(event);
+                        }
+                    }
+                    Ok(None) => {}
+                    Err(_) => logger.info("разборщик пакетов упал на одном пакете, пропускаем его"),
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => {
+                status.error(Outcome::CaptureFailed, "PktMon перестал отдавать пакеты");
+                break Outcome::CaptureFailed;
+            }
+        }
+    };
+
+    let _ = pktmon.stop();
+    if let Err(e) = pktmon.unload() {
+        logger.info(&format!("PktMon не выгрузился: {e}"));
+    }
+    logger.info(&format!(
+        "пакетов: {}, входов: {}, команд: {}, потерь: {}, id команд: {:?}",
+        session.packets,
+        session.handshakes,
+        session.commands,
+        logging::packet_loss(),
+        session.command_ids
+    ));
+
+    if outcome != Outcome::Done {
+        if outcome == Outcome::Cancelled {
+            status.emit(json!({"event": "cancelled"}));
+        }
+        return outcome;
+    }
+    let good = export::export(
+        db,
+        session.items.as_deref().unwrap_or_default(),
+        session.avatars.as_deref().unwrap_or_default(),
+        session.mora,
+    );
+    let json = match serde_json::to_vec(&good) {
+        Ok(json) => json,
+        Err(e) => {
+            status.error(Outcome::Internal, &format!("не удалось собрать JSON: {e}"));
+            return Outcome::Internal;
+        }
+    };
+    if let Err(e) = write_result(args.out.as_deref(), &json) {
+        status.error(Outcome::Internal, &format!("не удалось записать результат: {e}"));
+        return Outcome::Internal;
+    }
+    status.emit(json!({
+        "event": "done",
+        "characters": good.characters.len(),
+        "weapons": good.weapons.len(),
+        "materials": good.materials.len(),
+        "mora": session.mora.is_some(),
+    }));
+    Outcome::Done
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(args: &[&str]) -> Result<Args, String> {
+        parse_args(args.iter().map(|s| s.to_string()))
+    }
+
+    #[test]
+    fn args() {
+        let a = parse(&["--out", "r.json", "--timeout", "30", "--disable-rsc", "--parent-pid", "42"]).unwrap();
+        assert_eq!(a.out.unwrap(), PathBuf::from("r.json"));
+        assert_eq!(a.timeout, Duration::from_secs(30));
+        assert!(a.disable_rsc);
+        assert_eq!(a.parent_pid, Some(42));
+        assert!(parse(&["--timeout"]).is_err());
+        assert!(parse(&["--what"]).is_err());
+    }
+
+    #[test]
+    fn embedded_tables_and_keys_load() {
+        let db = load_db().unwrap();
+        assert!(db.get_character(10000002).is_ok()); // Аяка
+        assert!(!load_keys().unwrap().is_empty());
+    }
+}
