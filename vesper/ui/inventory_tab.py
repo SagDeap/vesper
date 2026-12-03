@@ -86,7 +86,7 @@ class InventoryTab(QWidget):
         reset.clicked.connect(self._reset)
         actions.addWidget(reset)
         import_btn = button("Импорт из игры", "primary", svg_icon("download", "#ffffff"),
-                            "Загрузить склад из Irminsul / Inventory Kamera (формат GOOD)")
+                            "Забрать склад, уровни персонажей и мору прямо из игры или из файла GOOD")
         import_btn.clicked.connect(self.import_requested.emit)
         actions.addWidget(import_btn)
         lay.addLayout(head)

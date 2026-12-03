@@ -1,9 +1,12 @@
 """Сборка релиза: dist/Vesper.exe, переносная копия и установщик.
 
-    python tools/build.py            # .exe + установщик (если найден Inno Setup)
+    python tools/build.py                   # помощник захвата, .exe и установщик (если найден Inno Setup)
     python tools/build.py --no-installer
+    python tools/build.py --capture-only    # только помощник capture/ (vesper-capture.exe)
 
 Нужны pyinstaller (requirements-dev.txt) и для установщика - Inno Setup 6/7 (https://jrsoftware.org).
+Для импорта из игры нужен Rust (https://rustup.rs) с MSVC Build Tools: если cargo не найден,
+Vesper соберётся без помощника, и в окне импорта останется только загрузка файла GOOD.
 """
 
 import argparse
@@ -35,10 +38,40 @@ def find_iscc() -> str | None:
     return None
 
 
+CAPTURE_DIR = ROOT / "capture"
+HELPER = CAPTURE_DIR / "target" / "release" / "vesper-capture.exe"
+
+
+def find_cargo() -> str | None:
+    if found := shutil.which("cargo"):
+        return found
+    path = Path.home() / ".cargo" / "bin" / "cargo.exe"
+    return str(path) if path.exists() else None
+
+
+def build_capture(required: bool) -> bool:
+    """Собирает capture/. Готовый exe Vesper.spec кладёт внутрь Vesper.exe, а установщик - рядом с ним."""
+    cargo = find_cargo()
+    if cargo is None:
+        if required:
+            raise SystemExit("cargo не найден, а помощник захвата обязателен (--require-capture).")
+        print("cargo не найден - помощник импорта из игры не собран (Rust: https://rustup.rs).")
+        return False
+    subprocess.run([cargo, "build", "--release", "--locked"], cwd=CAPTURE_DIR, check=True)
+    print(f"Помощник захвата: {HELPER}")
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--no-installer", action="store_true", help="собрать только .exe")
+    parser.add_argument("--capture-only", action="store_true", help="собрать только помощник захвата")
+    parser.add_argument("--require-capture", action="store_true", help="ошибка, если помощник не собрать (для CI)")
     args = parser.parse_args()
+
+    build_capture(args.require_capture or args.capture_only)
+    if args.capture_only:
+        return 0
 
     subprocess.run([sys.executable, "-m", "PyInstaller", "Vesper.spec", "--noconfirm", "--clean"],
                    cwd=ROOT, check=True)

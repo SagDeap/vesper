@@ -1,9 +1,11 @@
 """Импорт склада и прогресса из файла формата GOOD.
 
-GOOD (Genshin Open Object Description) выгружают Irminsul (перехват пакетов игры),
-Inventory Kamera (сканирование экрана) и другие инструменты. Ключи в нём - английские
-названия без пробелов и знаков: «Hero's Wit» -> «HerosWit», «Traveler» + стихия -> «TravelerAnemo».
-Сопоставляем по тем же названиям из базы, сравнивая только буквы и цифры.
+GOOD (Genshin Open Object Description) выгружают встроенный импорт из игры (vesper-capture),
+Irminsul (перехват пакетов игры), Inventory Kamera (сканирование экрана) и другие инструменты. Ключи
+в нём - английские названия без пробелов и знаков: «Hero's Wit» -> «HerosWit», «Traveler» + стихия ->
+«TravelerAnemo». Сопоставляем по тем же названиям из базы, сравнивая только буквы и цифры.
+Наш помощник дополнительно пишет materialIds (количества по игровым id): если они есть, материалы
+берём по ним, потому что у некоторых предметов в игре совпадают английские имена.
 """
 
 from __future__ import annotations
@@ -74,12 +76,21 @@ def parse_good(gd: GameData, data) -> GoodImport:
     weapons = {good_slug(w.name_en): w.key for w in gd.weapons.values()}
 
     result = GoodImport(source=str(data.get("source", "")) or "неизвестно")
-    for key, count in (data.get("materials") or {}).items():
-        mid = materials.get(good_slug(key))
-        if mid is None:
-            result.skipped_materials.append(key)
-        else:
-            result.materials[mid] = _int(count)
+    by_id = data.get("materialIds")
+    if isinstance(by_id, dict) and by_id:
+        for key, count in by_id.items():
+            mid = _int(key, -1)
+            if mid in gd.materials:
+                result.materials[mid] = _int(count)
+            else:
+                result.skipped_materials.append(str(key))
+    else:
+        for key, count in (data.get("materials") or {}).items():
+            mid = materials.get(good_slug(key))
+            if mid is None:
+                result.skipped_materials.append(key)
+            else:
+                result.materials[mid] = _int(count)
 
     for c in data.get("characters") or []:
         key = characters.get(good_slug(str(c.get("key", ""))))
