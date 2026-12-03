@@ -3,7 +3,7 @@
 ; (%LOCALAPPDATA%\Programs\Vesper); в мастере можно выбрать установку для всех.
 
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.1.0"
 #endif
 #define AppName "Vesper"
 #define AppExe "Vesper.exe"
