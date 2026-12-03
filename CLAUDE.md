@@ -19,7 +19,7 @@
 - Пиши в стиле соседнего кода: плотность комментариев, имена, идиомы.
 - Меняешь расчёты, распределение или импорт - добавь или поправь тест в `tests/`. Тесты должны проходить.
 - Не коммить личные данные и сгенерированное: `user_data.json`, `cache/`, `vesper/data/beta.json`
-  (данные беты из утечек), `build/`, `dist/`, `capture/target/`.
+  (данные беты из утечек), `vesper/data/beta_names_ru.json`, `build/`, `dist/`, `capture/target/`.
 
 ## Ловушки репозитория
 
@@ -63,7 +63,8 @@ cd capture && cargo test --release --locked      # тесты помощника
 - `vesper/storage.py` - `UserState`, `PlanEntry`, сохранение (атомарно через .tmp). `resolve_entry` чинит ключ,
   когда бета-персонаж вышел в релиз (поиск по `gid`).
 - `vesper/updater.py` - сборка базы: genshin-db (tarball прямо с registry.npmjs.org) и бета с static.nanoka.cc.
-  Русские имена для беты - `BETA_NAMES_RU`.
+  Русские имена для беты `localize_beta` берёт по id с gi.yatta.moe (там только вышедшее, зато раньше genshin-db)
+  и копит в `data/beta_names_ru.json` рядом с beta.json. Ручной `BETA_NAMES_RU` (по английскому имени) главнее.
 - `vesper/good_import.py` - импорт GOOD. Ключи сравниваются через `good_slug` (совместим с `to_good_key` в Irminsul).
   Мора сохраняется, если её нет в экспорте.
 - `vesper/capture.py` + `capture/` - встроенный импорт из игры. Помощник на Rust (основа Irminsul и
