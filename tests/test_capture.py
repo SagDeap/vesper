@@ -110,9 +110,22 @@ class CaptureRunTest(unittest.TestCase):
         self.assertIn("--disable-rsc", args)
         self.assertEqual(args[args.index("--timeout") + 1], "42")
         self.assertEqual(args[args.index("--parent-pid") + 1], str(os.getpid()))
-        self.assertNotIn("--disable-rsc", capture.CaptureRun(FAKE, disable_rsc=False).args())
-        run.cleanup()
-        self.assertFalse(run.dir.exists())
+        plain = capture.CaptureRun(FAKE, disable_rsc=False)
+        self.assertNotIn("--disable-rsc", plain.args())
+        for r in (run, plain):
+            r.cleanup()
+            self.assertFalse(r.dir.exists())
+
+    @unittest.skipUnless(sys.platform == "win32", "права NTFS")
+    def test_workdir_keeps_inherited_user_access(self):
+        """Файлы помощника с правами администратора принадлежат группе «Администраторы». Читать их
+        Vesper может, только если у самого пользователя есть доступ к папке по наследству, а не
+        через «Права владельца», как у tempfile.mkdtemp в Python 3.13+."""
+        run = capture.CaptureRun(FAKE)
+        self.addCleanup(run.cleanup)
+        acl = subprocess.run(["icacls", str(run.dir)], capture_output=True, text=True).stdout
+        self.assertIn(os.environ["USERNAME"].lower(), acl.lower())
+        self.assertIn("(I)", acl)  # права унаследованы от TEMP, а не заменены
 
     def test_every_error_code_has_text(self):
         for code in (capture.NOT_ADMIN, capture.CAPTURE_FAILED, capture.NO_GAME, capture.NEED_RELOGIN,

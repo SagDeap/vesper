@@ -275,11 +275,14 @@ class ImportDialog(QDialog):
         run.poll()
         result = run.result() if code == capture.DONE else None
         failure = capture.explain(code, run)
+        unreadable = run.unreadable
         self._finish_run()
         if result is not None:
             self._show_done(result)
         elif code == capture.DONE:
-            self._show_idle(capture.Failure("Помощник не оставил результат", "Попробуйте ещё раз."))
+            why = ("Vesper не смог прочитать файлы помощника во временной папке: не хватило прав."
+                   if unreadable else "Попробуйте ещё раз.")
+            self._show_idle(capture.Failure("Помощник не оставил результат", why))
         else:
             self._show_idle(failure)
 
