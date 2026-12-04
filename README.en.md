@@ -16,8 +16,7 @@
 An upgrade planner for Genshin Impact. Pick the characters and weapons you want to build, enter or import
 your inventory, and Vesper shows who has enough of everything, what you can craft and what you still need to farm.
 
-> **The interface is in Russian only for now.** An English UI is on the [roadmap](ROADMAP.md).
-> The screenshots below are from the Russian version.
+> **The interface is in English and Russian.** The screenshots below are from the Russian version.
 
 ![Plan screen: the Tsaritsa and Danica from the beta, then Citlali and Bennett; the card order sets the priority](docs/screenshots/plan.png)
 
@@ -47,7 +46,11 @@ Windows may warn you that the app is unknown, because the .exe is not signed yet
 Click "More info", then "Run anyway".
 
 You don't need to update by hand: on startup Vesper checks for a new version and offers to install it,
-keeping your plan and inventory. To check manually, use the "Ещё" (More) menu.
+keeping your plan and inventory. To check manually, use More → Check for updates.
+
+The interface language is English or Russian. On first launch Vesper picks your system language (the installer
+passes on the language it ran in), and you can change it any time in More → Language or with the switch in
+the welcome window. No restart needed, your plan and inventory stay as they are.
 
 Running from source (Python 3.10+):
 
@@ -63,23 +66,23 @@ python main.py
 
 ![Adding Danica, moving her up the priority list and checking the allocation](docs/screenshots/demo.gif)
 
-On the "План" (Plan) tab, add characters and weapons. The card order is the priority, and you can change it
+On the Plan tab, add characters and weapons. The card order is the priority, and you can change it
 by dragging. On the right, set the current and target level and how far to level the talents.
-The "возвышен" (ascended) switch means the ascension at this level (20, 40 … 80) is already done.
+The "ascended" switch means the ascension at this level (20, 40 … 80) is already done.
 
 ![Character picker: search, filters by element, weapon and rarity, beta characters are marked](docs/screenshots/picker.png)
 
-On the "Склад" (Inventory) tab, type in how many materials you have or press "Импорт из игры" (Import from game).
+On the Inventory tab, type in how many materials you have or press "Import from game".
 It shows how much of each material the whole plan needs and what you already have enough of.
 
 ![Inventory: material counts and how many the plan needs](docs/screenshots/inventory.png)
 
-"Распределение" (Allocation) shows what each target has (✓), what you need to craft (+N) and what is missing (-N).
+Allocation shows what each target has (✓), what you need to craft (+N) and what is missing (-N).
 It also has the crafting steps in order, a farming list with domain days and what will be left in your inventory.
 
 ![Allocation screen: the Tsaritsa from the beta has everything she needs, some materials are crafted, the crafting list is on the right](docs/screenshots/allocation.png)
 
-"Сегодня" (Today) shows which domains are open on the selected day (in your server's time, the day changes at 04:00)
+Today shows which domains are open on the selected day (in your server's time, the day changes at 04:00)
 and how many talent books and weapon materials from them you still need, with weekly bosses below. On the right
 is the resin for the whole plan: domain, boss and Ley Line runs, counting alchemy and the Mora that drops along
 the way. Set how much resin you spend per day (200 by default) and what you have stored: condensed, fragile and
@@ -90,15 +93,15 @@ Everything is saved automatically. `Ctrl+1/2/3/4` switch screens, `Delete` remov
 
 ## Importing from the game
 
-On the "Склад" (Inventory) screen press "Импорт из игры" (Import from the game), then "Начать" (Start), and log
-into the game. Vesper picks up your inventory, character levels and talents, weapons and Mora by itself.
+On the Inventory screen press "Import from game", then "Start", and log into the game. Vesper picks up
+your inventory, character levels and talents, weapons and Mora by itself.
 
-1. Press "Начать". Windows will ask whether `vesper-capture.exe` may run with administrator rights: listening
+1. Press "Start". Windows will ask whether `vesper-capture.exe` may run with administrator rights: listening
    to the network isn't allowed without them.
 2. Start the game and enter the world. If the game is already running, log out to the title screen through
    the Paimon menu and log in again: the game only receives its encryption keys when you log in.
 3. A few seconds after you log in, checkmarks appear, followed by a preview: how many materials will be loaded
-   and whose levels and talents in the plan will be updated. Then press "Импортировать" (Import).
+   and whose levels and talents in the plan will be updated. Then press "Import".
 
 ![Import window: Vesper is waiting for the game, inventory and characters are already received](docs/screenshots/import.png)
 
@@ -113,21 +116,21 @@ If it doesn't work:
 - **VPN.** The game's traffic may be invisible through a tunnel. Turn off your VPN or exclude GenshinImpact.exe
   from it. The import window warns you when it notices a VPN.
 - **RSC.** Many network cards (often Realtek) coalesce incoming packets, and Windows loses part of the data.
-  The "disable RSC during import" option is on by default: Vesper turns RSC off while capturing and restores it
+  The "Turn off RSC on the network adapter during the import" option is on by default: Vesper turns RSC off while capturing and restores it
   afterwards.
 - **Game patches.** After a game update the import may stop working for a few days until a new Vesper version
   is out.
 
 As a fallback you can use a GOOD file: an export from Irminsul,
 [Inventory Kamera](https://github.com/Andrewthe13th/Inventory_Kamera) (it scans the screen) or another tool.
-In the import window open "Или загрузить файл GOOD" (Or load a GOOD file) or just drop the file into the window.
+In the import window open "Or load a GOOD file" or just drop the file into the window.
 These are third-party tools, it's up to you whether to use them.
 
 ## Where the data comes from
 
 Released characters, weapons and materials come from [genshin-db](https://github.com/theBowja/genshin-db),
-along with the Russian names and alchemy recipes. The beta comes from nanoka.cc (formerly hakush.in). It is not
-stored in the repository: the app downloads the beta on startup, once a day. The "Обновить базу" (Update data)
+along with the English and Russian names and crafting recipes. The beta comes from nanoka.cc (formerly hakush.in).
+It is not stored in the repository: the app downloads the beta on startup, once a day. The "Update database"
 button updates everything at once.
 
 When a beta character is released, their target in your plan switches to the release data by itself.
@@ -140,8 +143,8 @@ Future plans are in [ROADMAP.md](ROADMAP.md), feel free to pick a task from ther
 
 ## Known limitations
 
-- The interface is in Russian only.
-- The beta comes from leaks and may change before release. Beta weapon and new material names are in English.
+- The beta comes from leaks and may change before release. In the Russian interface, beta weapon and new material
+  names stay in English until gi.yatta.moe knows the Russian ones.
 - The Traveler's three talents are all counted with the same cost table.
 - EXP already earned within the current level is ignored, and same-tier material exchanges (Dust of Azoth etc.) aren't supported.
 
