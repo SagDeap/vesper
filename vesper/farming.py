@@ -102,6 +102,17 @@ class FarmTask:
 
 
 @dataclass
+class DayPlan:
+    weekday: int
+    runs: dict[int, int] = field(default_factory=dict)  # номер задачи -> сколько наград (у еженедельных - раз)
+    resin: dict[int, int] = field(default_factory=dict)  # номер задачи -> смола
+
+    @property
+    def total(self) -> int:
+        return sum(self.resin.values())
+
+
+@dataclass
 class ResinPlan:
     tasks: list[FarmTask]
     resin: int  # вся смола, у еженедельных - со скидкой
@@ -115,6 +126,7 @@ class ResinPlan:
     days_resin: int = 0  # смола, потраченная за эти days дней
     total_days: int = 0  # с еженедельными боссами
     stock: int = 0  # смола из запаса (оригинальная, хрупкая, густая), которая пошла в дело
+    log: list[DayPlan] = field(default_factory=list)  # что делать в каждый день, начиная с сегодняшнего
 
     def of(self, kind: str) -> list[FarmTask]:
         return [t for t in self.tasks if t.kind == kind]
@@ -273,6 +285,13 @@ def farm_tasks(gd: GameData, result: AllocationResult, allow_craft: bool = True)
 
 # --- по дням
 
+def passes(rewards: int) -> tuple[int, int, int]:
+    """Награды подземелья или цветка проходами: (густой по 3, за 40 смолы по 2, обычных по 1).
+    200 смолы в день - 10 наград - это 3 густых и 1 обычный заход."""
+    condensed, rest = divmod(rewards, CONDENSED_CLAIMS)
+    return condensed, int(rest == 2), int(rest == 1)
+
+
 def schedule(plan: ResinPlan, resin_per_day: int = RESIN_PER_DAY, start_weekday: int = 0,
              stock: int = 0, condensed: int = 0) -> ResinPlan:
     """Раскладывает забеги по дням: сначала то, что ограничено (еженедельные боссы - раз в неделю,
@@ -298,6 +317,8 @@ def schedule(plan: ResinPlan, resin_per_day: int = RESIN_PER_DAY, start_weekday:
         nonlocal budget, free, cond
         left[i] -= 1
         plan.tasks[i].resin += cost
+        today_plan.runs[i] = today_plan.runs.get(i, 0) + 1
+        today_plan.resin[i] = today_plan.resin.get(i, 0) + cost
         if plan.tasks[i].kind in CONDENSED_OK:  # густую - туда, где только её и можно потратить
             used = min(cond, cost)
             cond -= used
@@ -311,11 +332,14 @@ def schedule(plan: ResinPlan, resin_per_day: int = RESIN_PER_DAY, start_weekday:
     discounts = 0
     day = 0
     rest = domains + anytime
+    plan.log = []
     while any(left) and day < MAX_DAYS:
         weekday = (start_weekday + day) % 7
         if weekday == 0 and day:  # еженедельные боссы обновляются в понедельник
             beaten.clear()
             discounts = 0
+        today_plan = DayPlan(weekday)
+        plan.log.append(today_plan)
         budget = min(budget, CARRY_LIMIT) + resin_per_day
         for i in sorted(weekly, key=lambda i: -left[i]):
             cost = WEEKLY_RESIN if discounts < WEEKLY_DISCOUNTS else WEEKLY_RESIN_FULL
@@ -324,10 +348,10 @@ def schedule(plan: ResinPlan, resin_per_day: int = RESIN_PER_DAY, start_weekday:
                 beaten.add(i)
                 discounts += 1
         today = [i for i in domains if is_open(plan.tasks[i].week, weekday)]
-        for group in (today, anytime):
-            while ready := [i for i in group if left[i] and can_pay(i, plan.tasks[i].cost)]:
-                i = max(ready, key=lambda i: left[i])
-                spend(i, plan.tasks[i].cost)
+        for group in (today, anytime):  # добиваем одно место, пока хватает смолы: так меньше проходов
+            for i in sorted(group, key=lambda i: -left[i]):
+                while left[i] and can_pay(i, plan.tasks[i].cost):
+                    spend(i, plan.tasks[i].cost)
         day += 1
         if rest and not end and not any(left[i] for i in rest):
             end, end_resin = day, sum(t.resin for t in plan.tasks)

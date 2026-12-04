@@ -285,15 +285,33 @@ EN_TEXTS: dict[str, str] = {
     "Цветы откровения": "Blossoms of Revelation",
     "{n} раз|{n} раза|{n} раз": "{n} time|{n} times",
     "{n} забег|{n} забега|{n} забегов": "{n} run|{n} runs",
-    "{n} проход|{n} прохода|{n} проходов": "{n} clear|{n} clears",
     "{n} день|{n} дня|{n} дней": "{n} day|{n} days",
+    "среду": "Wednesday",
+    "пятницу": "Friday",
+    "субботу": "Saturday",
+    "{n} густая|{n} густых|{n} густых": "{n} condensed|{n} condensed",
+    "заход за 40": "run for 40",
+    "1 заход": "1 run",
+    "заход": "run",
+    "{n} награда|{n} награды|{n} наград": "{n} reward|{n} rewards",
+    "{rewards} по 20 смолы: {passes}.": "{rewards} at 20 Resin each: {passes}.",
+    "Густая смола берёт 3 награды за проход, заход за 40 - 2, обычный - 1.":
+        "Condensed Resin claims 3 rewards per clear, a run for 40 Resin - 2, a regular run - 1.",
+    "Смолы уходит столько же, проходов меньше.": "Same resin, fewer clears.",
+    "сегодня": "today",
+    "завтра": "tomorrow",
+    "План на {when}": "Plan for {when}",
+    "По плану смола к этому дню уже не понадобится": "By this day the plan won't need any more resin",
+    "В этот день тратить смолу некуда": "Nothing to spend resin on this day",
+    "Сделайте из неё густую про запас: нужные подземелья откроются в другие дни.":
+        "Turn it into Condensed Resin for later: the domains you need open on other days.",
+    "по 40 смолы": "40 Resin each",
+    "1 раз": "once",
+    "за {n} смолы": "for {n} Resin",
+    "Каждый день - {rewards} в подземельях и цветах: {passes}.":
+        "Every day - {rewards} in domains and blossoms: {passes}.",
     "{n} неделя|{n} недели|{n} недель": "{n} week|{n} weeks",
     "{n} смолы": "{n} Resin",
-    "{n} награда по 20 смолы.|{n} награды по 20 смолы.|{n} наград по 20 смолы.":
-        "{n} reward for 20 Resin.|{n} rewards, 20 Resin each.",
-    "Густой смолой (3 награды за проход) - ≈ {condensed}, за 40 смолы (2 награды) - ≈ {double}.":
-        "With Condensed Resin (3 rewards per clear) - ≈ {condensed}, for 40 Resin (2 rewards) - ≈ {double}.",
-    "Проходов меньше, а смолы уходит столько же.": "Fewer clears, but the same amount of resin.",
     "Что фармить сегодня": "What to farm today",
     "Сервер": "Server",
     "От сервера зависит, когда начинается новый день: в 04:00 по времени сервера":
@@ -316,7 +334,6 @@ EN_TEXTS: dict[str, str] = {
     " (сегодня)": " (today)",
     "{day}{today} · сервер {server}: что открыто и чего не хватает по плану":
         "{day}{today} · {server} server: what's open and what the plan is missing",
-    " · густой ≈ {passes}": " · Condensed ≈ {passes}",
     "не хватает": "missing",
     "Для: {names}": "For: {names}",
     "Подземелья": "Domains",
@@ -353,8 +370,6 @@ EN_TEXTS: dict[str, str] = {
         "{n} boss, once a week|{n} bosses, once a week",
     "{n} босс|{n} босса|{n} боссов": "{n} boss|{n} bosses",
     "{n} подземелье|{n} подземелья|{n} подземелий": "{n} domain|{n} domains",
-    "Густой смолой - ≈ {passes} вместо {runs}: 3 награды за проход, смолы столько же.":
-        "With Condensed Resin - ≈ {passes} instead of {runs}: 3 rewards per clear, same resin.",
     "Смолой не добыть {materials}: враги, диковинки, камни возвышения. Список - в «Распределение» → «Фарм».":
         "Resin can't get {materials}: enemy drops, local specialties, ascension gems. "
         "See the list in Allocation → Farm.",

@@ -82,7 +82,9 @@ It also has the crafting steps in order, a farming list with domain days and wha
 
 ![Allocation screen: the Tsaritsa from the beta has everything she needs, some materials are crafted, the crafting list is on the right](docs/screenshots/allocation.png)
 
-Today shows which domains are open on the selected day (in your server's time, the day changes at 04:00)
+Today starts with a plan for the selected day: where to go and how many runs, for example
+"3 condensed + 1 run" for 200 resin. Below it shows which domains are open on the selected day
+(in your server's time, the day changes at 04:00)
 and how many talent books and weapon materials from them you still need, with weekly bosses below. On the right
 is the resin for the whole plan: domain, boss and Ley Line runs, counting alchemy and the Mora that drops along
 the way. Set how much resin you spend per day (200 by default) and what you have stored: condensed, fragile and
