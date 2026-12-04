@@ -169,6 +169,21 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(plan.total_days, (claims - 1) * 7 + 1)
         self.assertEqual(plan.resin, claims * farming.WEEKLY_RESIN)  # один босс в неделю - всегда со скидкой
 
+    def test_day_log(self):
+        # 200 смолы в открытый день - 10 наград в одно подземелье: 3 густых и 1 обычный заход
+        plan = farming.farm_tasks(self.gd, result({P: 30}))
+        farming.schedule(plan, 200, start_weekday=0)
+        first = plan.log[0]
+        self.assertEqual((first.weekday, first.runs, first.total), (0, {0: 10}, 200))
+        self.assertEqual(plan.log[1].runs, {})  # вторник закрыт - смола копится
+        self.assertEqual(sum(sum(d.runs.values()) for d in plan.log), plan.of(TALENT)[0].runs)
+
+    def test_passes(self):
+        self.assertEqual(farming.passes(10), (3, 0, 1))
+        self.assertEqual(farming.passes(121), (40, 0, 1))
+        self.assertEqual(farming.passes(2), (0, 1, 0))
+        self.assertEqual(farming.passes(9), (3, 0, 0))
+
     def test_nothing_to_farm(self):
         plan = farming.resin_plan(self.gd, result({}))
         self.assertEqual((plan.tasks, plan.resin, plan.days), ([], 0, 0))
