@@ -1,6 +1,8 @@
 ﻿; Установщик Vesper (Inno Setup 6/7). Собирается через tools\build.py.
 ; По умолчанию ставится для текущего пользователя без прав администратора
 ; (%LOCALAPPDATA%\Programs\Vesper); в мастере можно выбрать установку для всех.
+; Мастер на русском или английском - по языку системы, иначе спрашивает (русский первым).
+; Выбранный язык уходит в Vesper (--language=ru|en) и становится языком программы при первом запуске.
 
 #ifndef AppVersion
   #define AppVersion "1.1.0"
@@ -34,13 +36,27 @@ WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 CloseApplications=yes
+ShowLanguageDialog=auto
 
 [Languages]
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+ru.DesktopIcon=Создать ярлык на рабочем столе
+en.DesktopIcon=Create a desktop shortcut
+ru.ShortcutsGroup=Ярлыки:
+en.ShortcutsGroup=Shortcuts:
+ru.DownloadIcons=Сразу скачать все иконки (~20 МБ, около минуты). Иначе они подгружаются по мере использования
+en.DownloadIcons=Download all icons now (~20 MB, about a minute). Otherwise they load as you use the app
+ru.IconsGroup=Иконки:
+en.IconsGroup=Icons:
+ru.DownloadingIcons=Загрузка иконок…
+en.DownloadingIcons=Downloading icons…
 
 [Tasks]
-Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Ярлыки:"
-Name: "downloadicons"; Description: "Сразу скачать все иконки (~20 МБ, около минуты). Иначе они подгружаются по мере использования"; GroupDescription: "Иконки:"
+Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:ShortcutsGroup}"
+Name: "downloadicons"; Description: "{cm:DownloadIcons}"; GroupDescription: "{cm:IconsGroup}"
 
 [Files]
 Source: "..\dist\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
@@ -53,8 +69,8 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppExe}"; Parameters: "--download-icons"; StatusMsg: "Загрузка иконок…"; Tasks: downloadicons; Flags: runasoriginaluser waituntilterminated; Check: not IsRelaunch
-Filename: "{app}\{#AppExe}"; Description: "Запустить {#AppName}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{app}\{#AppExe}"; Parameters: "--download-icons --language={language}"; StatusMsg: "{cm:DownloadingIcons}"; Tasks: downloadicons; Flags: runasoriginaluser waituntilterminated; Check: not IsRelaunch
+Filename: "{app}\{#AppExe}"; Parameters: "--language={language}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 ; обновление из самого Vesper: тихая установка с /RELAUNCH=1, после неё открываем программу снова
 Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsRelaunch
 
