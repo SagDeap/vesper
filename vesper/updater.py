@@ -4,6 +4,7 @@
 
 * **genshin-db** (npm, https://github.com/theBowja/genshin-db) - вышедший контент на русском
   и английском: стоимость возвышения и талантов, рецепты алхимии, источники добычи.
+  Названия, таланты и источники хранятся на обоих языках (name/name_en и т.п.), язык выбирает GameData.
   Сохраняется в data/released.json; качается только если на npm вышла новая версия.
 * **nanoka.cc** (бывший hakush.in) - данные последней беты: ещё не вышедшие персонажи,
   оружие и новые материалы (только en/zh/ja/ko). Сохраняется в data/beta.json.
@@ -30,6 +31,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Callable
 
+from .gamedata import RELEASED_SCHEMA, WEAPON_EN
+from .i18n import fmt_float, tr
 from .paths import DATA_DIR, data_file  # noqa: E402
 
 RELEASED_FILE = DATA_DIR / "released.json"
@@ -82,7 +85,8 @@ def http_get(url: str, progress: Progress | None = None, label: str = "") -> byt
         while chunk := resp.read(1 << 18):
             buf.write(chunk)
             if progress and total:
-                progress(f"{label} {buf.tell() / 1e6:.1f} / {total / 1e6:.1f} МБ", buf.tell() / total)
+                progress(tr("{label} {done} / {total} МБ", label=label, done=fmt_float(buf.tell() / 1e6),
+                            total=fmt_float(total / 1e6)), buf.tell() / total)
         return buf.getvalue()
 
 
@@ -159,6 +163,11 @@ def _norm_costs(costs: dict, keys: list[str]) -> list[list[list[int]]]:
     return [[[x["id"], x["count"]] for x in costs[k] if x.get("count")] for k in keys if k in costs]
 
 
+def _sources(m: dict) -> list[str]:
+    """Где добыть. Заглушки игры («Можно создать: {0}») выкидываем: показать их нечем."""
+    return [s for s in m.get("sources", []) if "{" not in s]
+
+
 def build_released(raw: dict, pkg: dict) -> dict:
     en = raw["data"]["English"]
     ru = raw["data"]["Russian"]
@@ -181,11 +190,13 @@ def build_released(raw: dict, pkg: dict) -> dict:
             "element": c_ru["elementText"],
             "element_en": c_en["elementText"],
             "weapon": c_ru["weaponText"],
+            "weapon_en": c_en["weaponText"],
             "weapon_type": c_en["weaponType"],
             "icon": img("characters", img_key).get("filename_icon", ""),
             "ascension": _norm_costs(c_en["costs"], ASC_KEYS),
             "talents": _norm_costs(t_en["costs"], TALENT_KEYS),
             "talent_names": [t_ru[f"combat{i}"]["name"] for i in (1, 2, 3)],
+            "talent_names_en": [t_en[f"combat{i}"]["name"] for i in (1, 2, 3)],
             "talent_icons": [t_img.get(f"filename_combat{i}", "") for i in (1, 2, 3)],
         }
 
@@ -218,6 +229,7 @@ def build_released(raw: dict, pkg: dict) -> dict:
             "name_en": w["name"],
             "rarity": w["rarity"],
             "weapon": ru["weapons"][key]["weaponText"],
+            "weapon_en": w["weaponText"],
             "weapon_type": w["weaponType"],
             "icon": img("weapons", key).get("filename_icon", ""),
             "ascension": _norm_costs(w["costs"], ASC_KEYS),
@@ -291,7 +303,8 @@ def build_released(raw: dict, pkg: dict) -> dict:
             "icon": material_img.get(mid, {}).get("filename_icon") or f"UI_ItemIcon_{mid}",
             "group": group,
             "sort": [base, depth],
-            "sources": m_ru.get("sources", []),
+            "sources": _sources(m_ru),
+            "sources_en": _sources(m_en),
         }
         if m_en.get("daysOfWeek") and m_en.get("dropDomainName"):
             materials[str(mid)]["week"] = WEEK_GROUPS.get(m_en["daysOfWeek"][0], 0)
@@ -312,7 +325,8 @@ def build_released(raw: dict, pkg: dict) -> dict:
         game_version = m.group(1)
 
     return {
-        "meta": {"genshin_db": pkg.get("version", ""), "game_version": game_version, "built": date.today().isoformat()},
+        "meta": {"genshin_db": pkg.get("version", ""), "game_version": game_version, "built": date.today().isoformat(),
+                 "schema": RELEASED_SCHEMA},
         "materials": materials,
         "crafts": {str(k): v for k, v in sorted(recipes.items())},
         "craft_mora": craft_mora,
@@ -379,19 +393,23 @@ def build_bosses(en: dict, ru: dict, materials: dict) -> dict:
 
 
 def update_released(progress: Progress, force: bool = False) -> dict:
-    progress("Проверяю версию genshin-db…", None)
+    progress(tr("Проверяю версию genshin-db…"), None)
     meta = http_json(NPM + "latest")
     current = read_json(data_file("released.json"))
-    if current and not force and current.get("meta", {}).get("genshin_db") == meta["version"]:
-        progress(f"genshin-db {meta['version']} уже актуален", None)
+    current_meta = (current or {}).get("meta", {})
+    # база старого формата перекачивается, даже если версия та же: в ней нет английских талантов и источников
+    if (current and not force and current_meta.get("genshin_db") == meta["version"]
+            and current_meta.get("schema", 1) >= RELEASED_SCHEMA):
+        progress(tr("genshin-db {version} уже актуален", version=meta["version"]), None)
         return current
-    progress(f"Скачиваю genshin-db {meta['version']}…", None)
+    progress(tr("Скачиваю genshin-db {version}…", version=meta["version"]), None)
     blob = http_get(meta["dist"]["tarball"], progress, "genshin-db:")
-    progress("Разбираю данные genshin-db…", None)
+    progress(tr("Разбираю данные genshin-db…"), None)
     raw, pkg = _read_tgz(blob)
     data = build_released(raw, pkg)
     write_json(RELEASED_FILE, data)
-    progress(f"Релиз: {len(data['characters'])} персонажей, {len(data['weapons'])} оружий (игра {data['meta']['game_version']})", None)
+    progress(tr("Релиз: {characters} персонажей, {weapons} оружий (игра {game})", characters=len(data["characters"]),
+                weapons=len(data["weapons"]), game=data["meta"]["game_version"]), None)
     return data
 
 
@@ -405,7 +423,7 @@ def _cost(mats: list[dict], mora: int) -> list[list[int]]:
 
 
 def build_beta(released: dict, progress: Progress) -> dict:
-    progress("Загружаю манифест беты (nanoka.cc)…", None)
+    progress(tr("Загружаю манифест беты (nanoka.cc)…"), None)
     manifest = http_json(f"{NANOKA}/manifest.json")["gi"]
     version = manifest["latest"]
     base = f"{NANOKA}/gi/{version}"
@@ -418,6 +436,7 @@ def build_beta(released: dict, progress: Progress) -> dict:
     known_keys = {c["key"] for c in released["characters"]} | {w["key"] for w in released["weapons"]}
     element_ru = {c["element_en"]: c["element"] for c in released["characters"]}
     weapon_ru = {w["weapon_type"]: w["weapon"] for w in released["weapons"]}
+    weapon_en = WEAPON_EN | {w["weapon_type"]: w["weapon_en"] for w in released["weapons"] if w.get("weapon_en")}
 
     def is_beta(entry: dict) -> bool:
         return (entry.get("release") or "").startswith("1970") or (entry.get("release") or "") > date.today().isoformat()
@@ -431,7 +450,7 @@ def build_beta(released: dict, progress: Progress) -> dict:
 
     new_chars = [cid for cid in char_list if cid.isdigit() and int(cid) not in known_chars and int(cid) not in SKIP_CHARACTER_IDS]
     for i, cid in enumerate(new_chars):
-        progress(f"Бета-персонаж {char_list[cid].get('en', cid)}…", None)
+        progress(tr("Бета-персонаж {name}…", name=char_list[cid].get("en", cid)), None)
         d = http_json(f"{base}/en/character/{cid}.json")
         mats = d.get("materials") or {}
         if len(mats.get("ascensions") or []) != 6 or len(mats.get("talents") or []) < 3:
@@ -459,11 +478,13 @@ def build_beta(released: dict, progress: Progress) -> dict:
             "element": element_ru.get(element_en, element_en),
             "element_en": element_en,
             "weapon": weapon_ru.get(weapon_type, weapon_type),
+            "weapon_en": weapon_en.get(weapon_type, weapon_type),
             "weapon_type": weapon_type,
             "icon": d.get("icon") or char_list[cid].get("icon", ""),
             "ascension": asc,
             "talents_per": talents,
-            "talent_names": [s.get("name", "") for s in skills] + [""] * (3 - len(skills)),
+            "talent_names": [s.get("name", "") for s in skills] + [""] * (3 - len(skills)),  # русские - в localize_beta
+            "talent_names_en": [s.get("name", "") for s in skills] + [""] * (3 - len(skills)),
             "talent_ids": [s.get("id", 0) for s in skills] + [0] * (3 - len(skills)),
             "talent_icons": [s["promote"].get("0", {}).get("icon", "") for s in skills] + [""] * (3 - len(skills)),
             "beta": is_beta(char_list[cid]),
@@ -474,7 +495,7 @@ def build_beta(released: dict, progress: Progress) -> dict:
                    if wid.isdigit() and 10000 <= int(wid) < 20000 and int(wid) not in known_weapons]
     for wid in new_weapons:
         info = weapon_list[wid]
-        progress(f"Бета-оружие {info.get('en', wid)}…", None)
+        progress(tr("Бета-оружие {name}…", name=info.get("en", wid)), None)
         d = http_json(f"{base}/en/weapon/{wid}.json")
         mats = d.get("materials") or {}
         phases = [mats[k] for k in sorted(mats, key=int)]
@@ -493,6 +514,7 @@ def build_beta(released: dict, progress: Progress) -> dict:
             "name_en": name_en,
             "rarity": int(d.get("rarity") or info.get("rank") or 1),
             "weapon": weapon_ru.get(weapon_type, weapon_type),
+            "weapon_en": weapon_en.get(weapon_type, weapon_type),
             "weapon_type": weapon_type,
             "icon": d.get("icon") or info.get("icon", ""),
             "ascension": asc,
@@ -538,6 +560,7 @@ def build_beta(released: dict, progress: Progress) -> dict:
                 "group": group,
                 "sort": [base_id, depth - tier_from_top],
                 "sources": [],
+                "sources_en": [],
                 "beta": True,
             }
         for upper, lower in zip(chain, chain[1:]):
@@ -547,7 +570,8 @@ def build_beta(released: dict, progress: Progress) -> dict:
                 crafts[str(upper)] = {"from": lower, "count": 3, "mora": mora}
 
     weekdays = {k: v["week"] for k, v in items.items() if v.get("week")}
-    progress(f"Бета {version}: {len(characters)} персонажей, {len(weapons)} оружий, {len(materials)} новых материалов", None)
+    progress(tr("Бета {version}: {characters} персонажей, {weapons} оружий, {materials} новых материалов",
+                version=version, characters=len(characters), weapons=len(weapons), materials=len(materials)), None)
     return {
         "meta": {"version": version, "live": manifest.get("live", ""), "built": date.today().isoformat()},
         "characters": characters,
@@ -588,7 +612,7 @@ def fetch_names_ru(wanted: dict[str, set[str]], progress: Progress) -> dict[str,
                 if str(t.get("skillId")) in wanted["talents"] and t.get("name"):
                     found["talents"][str(t["skillId"])] = t["name"]
     except Exception as exc:  # имена - бонус: сайт может лечь или поменять формат
-        progress(f"Русские имена с gi.yatta.moe недоступны: {exc}", None)
+        progress(tr("Русские имена с gi.yatta.moe недоступны: {error}", error=exc), None)
     return found
 
 
@@ -603,7 +627,7 @@ def localize_beta(beta: dict, progress: Progress) -> dict[str, dict[str, str]]:
         "talents": {str(sid) for c in beta["characters"] for sid in c["talent_ids"] if sid},
     }
     if any(wanted.values()):
-        progress("Ищу русские имена (gi.yatta.moe)…", None)
+        progress(tr("Ищу русские имена (gi.yatta.moe)…"), None)
         for kind, found in fetch_names_ru(wanted, progress).items():
             names[kind].update(found)
 
@@ -620,7 +644,8 @@ def localize_beta(beta: dict, progress: Progress) -> dict[str, dict[str, str]]:
 
     entries = [*beta["characters"], *beta["weapons"], *beta["materials"].values()]
     if entries:
-        progress(f"Русские имена: {sum(e['name'] != e['name_en'] for e in entries)} из {len(entries)}", None)
+        progress(tr("Русские имена: {found} из {total}", found=sum(e["name"] != e["name_en"] for e in entries),
+                    total=len(entries)), None)
     return names
 
 
@@ -634,13 +659,15 @@ def update_beta(progress: Progress = _print_progress) -> dict:
     """Обновить только бету (несколько сотен КБ) по текущей релизной базе."""
     released = read_json(data_file("released.json"))
     if released is None:
-        raise RuntimeError("нет релизной базы")
+        raise RuntimeError(tr("нет релизной базы"))
     beta = build_beta(released, progress)
     write_json(BETA_NAMES_FILE, localize_beta(beta, progress))
     write_json(BETA_FILE, beta)
     return beta["meta"] | {
         "characters": [c["name"] for c in beta["characters"]],
         "weapons": [w["name"] for w in beta["weapons"]],
+        "characters_en": [c["name_en"] for c in beta["characters"]],
+        "weapons_en": [w["name_en"] for w in beta["weapons"]],
     }
 
 
@@ -652,7 +679,7 @@ def update_all(progress: Progress = _print_progress, force: bool = False) -> dic
         result["beta"] = update_beta(progress)
     except Exception as exc:  # бета - бонус, сеть/формат могут меняться
         result["beta_error"] = str(exc)
-        progress(f"Бета-данные недоступны: {exc}", None)
+        progress(tr("Бета-данные недоступны: {error}", error=exc), None)
     return result
 
 

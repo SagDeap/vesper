@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 
 from ..allocate import AllocationResult, CraftStep, EntryAllocation
 from ..gamedata import GameData
+from ..i18n import tr
 from ..storage import UserState, requirements_for
 from .common import build_chips, coverage, entry_object, entry_summary, exp_in_items, exp_item, exp_title, material_tooltip, page_header
 from .icons import IconStore, svg_icon
@@ -65,15 +66,15 @@ class ResultTab(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(28, 24, 28, 20)
         lay.setSpacing(16)
-        head, _ = page_header("Распределение", "Как склад делится между целями: по приоритету и с учётом алхимии.")
+        head, _ = page_header(tr("Распределение"), tr("Как склад делится между целями: по приоритету и с учётом алхимии."))
         lay.addLayout(head)
 
         metrics = QHBoxLayout()
         metrics.setSpacing(12)
-        self.m_total = Metric("целей в расчёте")
-        self.m_done = Metric("полностью обеспечены")
-        self.m_missing = Metric("видов не хватает")
-        self.m_crafts = Metric("крафтов")
+        self.m_total = Metric(tr("целей в расчёте"))
+        self.m_done = Metric(tr("полностью обеспечены"))
+        self.m_missing = Metric(tr("видов не хватает"))
+        self.m_crafts = Metric(tr("крафтов"))
         for m in (self.m_total, self.m_done, self.m_missing, self.m_crafts):
             metrics.addWidget(m)
         lay.addLayout(metrics)
@@ -87,10 +88,10 @@ class ResultTab(QWidget):
 
         side, side_lay = card(14, 10)
         top = QHBoxLayout()
-        self.segment = Segmented(["Крафт", "Фарм", "Останется"])
+        self.segment = Segmented([tr("Крафт"), tr("Фарм"), tr("Останется")])
         top.addWidget(self.segment)
         top.addStretch(1)
-        self.copy = button("", "ghost", svg_icon("copy", MUTED), "Скопировать список фарма")
+        self.copy = button("", "ghost", svg_icon("copy", MUTED), tr("Скопировать список фарма"))
         self.copy.clicked.connect(lambda: QGuiApplication.clipboard().setText(self._farm_text))
         top.addWidget(self.copy)
         side_lay.addLayout(top)
@@ -112,9 +113,9 @@ class ResultTab(QWidget):
         self.stack.setCurrentIndex(idx)
         self.copy.setVisible(idx == 1)
         self.side_note.setText((
-            "Алхимия 3 → 1. Внутри цепочки идите по порядку: сначала младшие ступени.",
-            "Чего не хватит на весь план, даже со складом и крафтом.",
-            "Что останется на складе после прокачки всех целей.",
+            tr("Алхимия 3 → 1. Внутри цепочки идите по порядку: сначала младшие ступени."),
+            tr("Чего не хватит на весь план, даже со складом и крафтом."),
+            tr("Что останется на складе после прокачки всех целей."),
         )[idx])
 
     # --- построение
@@ -136,8 +137,8 @@ class ResultTab(QWidget):
         self.m_crafts.set(
             str(len(result.crafts)),
             ACCENT if result.crafts else TEXT,
-            (f"крафтов · {fmt_int(craft_mora)} моры" if craft_mora else "крафтов")
-            + ("" if self.state.allow_craft else " (алхимия выключена)"),
+            (tr("крафтов · {n} моры", n=fmt_int(craft_mora)) if craft_mora else tr("крафтов"))
+            + ("" if self.state.allow_craft else " " + tr("(алхимия выключена)")),
         )
 
     def _row(self, layout: QVBoxLayout, mid: int, title: str, subtitle: str, value: str, value_color: str,
@@ -184,17 +185,17 @@ class ResultTab(QWidget):
         name.setStyleSheet("font-weight: 600; font-size: 11.5pt;")
         name_row.addWidget(name)
         if obj.beta:
-            name_row.addWidget(Badge("БЕТА", ACCENT, solid=True))
+            name_row.addWidget(Badge(tr("БЕТА"), ACCENT, solid=True))
         name_row.addStretch(1)
         texts.addLayout(name_row)
         texts.addWidget(label(entry_summary(self.gd, self.state, entry), "muted"))
         head.addLayout(texts, 1)
         if alloc.complete:
-            head.addWidget(Badge("✓ всё есть", GREEN))
+            head.addWidget(Badge(tr("✓ всё есть"), GREEN))
         else:
-            head.addWidget(Badge(f"не хватает: {alloc.missing_count}", RED))
+            head.addWidget(Badge(tr("не хватает: {n}", n=alloc.missing_count), RED))
         collapsed = alloc.uid in self._collapsed
-        toggle = button("", "ghost", svg_icon("down" if collapsed else "up", MUTED), "Свернуть / развернуть")
+        toggle = button("", "ghost", svg_icon("down" if collapsed else "up", MUTED), tr("Свернуть / развернуть"))
         head.addWidget(toggle)
         lay.addLayout(head)
 
@@ -230,8 +231,8 @@ class ResultTab(QWidget):
         clear_layout(self.entries_layout)
         if not result.entries:
             empty, el = card(40)
-            el.addWidget(label("Нет целей в расчёте", "h2"), alignment=Qt.AlignmentFlag.AlignHCenter)
-            el.addWidget(label("Добавьте персонажей или оружие на экране «План».", "muted"),
+            el.addWidget(label(tr("Нет целей в расчёте"), "h2"), alignment=Qt.AlignmentFlag.AlignHCenter)
+            el.addWidget(label(tr("Добавьте персонажей или оружие на экране «План»."), "muted"),
                          alignment=Qt.AlignmentFlag.AlignHCenter)
             self.entries_layout.addWidget(empty)
         for pos, alloc in enumerate(result.entries, 1):
@@ -260,7 +261,7 @@ class ResultTab(QWidget):
         head.addStretch(1)
         mora = sum(s.mora for s in steps)
         if mora:
-            head.addWidget(label(f"{fmt_int(mora)} моры", "faint"))
+            head.addWidget(label(tr("{n} моры", n=fmt_int(mora)), "faint"))
         v.addLayout(head)
         for i, s in enumerate(steps, 1):
             src, dst = self.gd.material(s.source), self.gd.material(s.result)
@@ -275,7 +276,7 @@ class ResultTab(QWidget):
         lay = self.lists[0]
         clear_layout(lay)
         if not result.crafts:
-            lay.addWidget(label("Крафт не нужен" if self.state.allow_craft else "Алхимия выключена", "muted"))
+            lay.addWidget(label(tr("Крафт не нужен") if self.state.allow_craft else tr("Алхимия выключена"), "muted"))
         chains: dict[int, list[CraftStep]] = {}
         for step in result.crafts:  # уже по порядку: младшие ступени раньше
             chains.setdefault(self.gd.family(step.result)[0], []).append(step)
@@ -296,11 +297,11 @@ class ResultTab(QWidget):
         for mid in sorted(result.missing, key=lambda m: self.gd.material(m).sort_key):
             mat = self.gd.material(mid)
             n = result.missing[mid]
-            sub = mat.weekdays or (mat.sources[0] if mat.sources else ("бета" if mat.beta else ""))
+            sub = mat.weekdays or (mat.sources[0] if mat.sources else (tr("бета") if mat.beta else ""))
             self._row(lay, mid, mat.name, sub, fmt_int(n), RED)
             lines.append(f"{mat.name}: {fmt_int(n)}" + (f" ({mat.weekdays})" if mat.weekdays else ""))
         if not lines:
-            lay.addWidget(label("Всего хватает!" if result.entries else "-", "muted"))
+            lay.addWidget(label(tr("Всего хватает!") if result.entries else "-", "muted"))
         lay.addStretch(1)
         self._farm_text = "\n".join(lines)
 
@@ -311,5 +312,5 @@ class ResultTab(QWidget):
             mat = self.gd.material(mid)
             self._row(lay, mid, mat.name, "", fmt_int(result.leftover[mid]), MUTED)
         if not result.leftover:
-            lay.addWidget(label("Склад будет пуст", "muted"))
+            lay.addWidget(label(tr("Склад будет пуст"), "muted"))
         lay.addStretch(1)

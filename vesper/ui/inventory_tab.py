@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QMessageBox, QScrollArea, QVBoxLayout, QWidget
 
 from ..gamedata import GROUPS, MORA, GameData, Material
+from ..i18n import tr
 from ..storage import UserState
 from .common import exp_in_items, exp_title, material_tooltip, page_header
 from .icons import IconStore, svg_icon
@@ -61,7 +62,7 @@ class InventoryCell(QFrame):
             self.need.setText(" ")
             return
         enough = self.spin.value() >= need
-        self.need.setText(f"{'✓' if enough else 'нужно'} {fmt_short(need)}")
+        self.need.setText(f"✓ {fmt_short(need)}" if enough else tr("нужно {n}", n=fmt_short(need)))
         self.need.setStyleSheet(f"font-size: 8.5pt; font-weight: 600; color: {GREEN if enough else ORANGE};")
 
     def matches(self, text: str) -> bool:
@@ -81,23 +82,23 @@ class InventoryTab(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(28, 24, 28, 20)
         lay.setSpacing(16)
-        head, actions = page_header("Склад", "Сколько у вас сейчас материалов. Всё сохраняется само.")
-        reset = button("Обнулить", "ghost", svg_icon("trash", MUTED))
+        head, actions = page_header(tr("Склад"), tr("Сколько у вас сейчас материалов. Всё сохраняется само."))
+        reset = button(tr("Обнулить"), "ghost", svg_icon("trash", MUTED))
         reset.clicked.connect(self._reset)
         actions.addWidget(reset)
-        import_btn = button("Импорт из игры", "primary", svg_icon("download", "#ffffff"),
-                            "Забрать склад, уровни персонажей и мору прямо из игры или из файла GOOD")
+        import_btn = button(tr("Импорт из игры"), "primary", svg_icon("download", "#ffffff"),
+                            tr("Забрать склад, уровни персонажей и мору прямо из игры или из файла GOOD"))
         import_btn.clicked.connect(self.import_requested.emit)
         actions.addWidget(import_btn)
         lay.addLayout(head)
 
         bar = QHBoxLayout()
         bar.setSpacing(10)
-        self.mode = Segmented(["Нужное для плана", "Все материалы"])
+        self.mode = Segmented([tr("Нужное для плана"), tr("Все материалы")])
         self.mode.changed.connect(lambda _: self._apply_filter())
         bar.addWidget(self.mode)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Поиск материала")
+        self.search.setPlaceholderText(tr("Поиск материала"))
         self.search.setClearButtonEnabled(True)
         self.search.addAction(svg_icon("search", MUTED, 16), QLineEdit.ActionPosition.LeadingPosition)
         self.search.setMaximumWidth(340)
@@ -107,7 +108,7 @@ class InventoryTab(QWidget):
 
         self.exp_info = label("", "muted", wrap=True)
         lay.addWidget(self.exp_info)
-        self.hint = label("В плане пока пусто. Добавьте цели на вкладке «План» или включите «Все материалы».", "muted")
+        self.hint = label(tr("В плане пока пусто. Добавьте цели на вкладке «План» или включите «Все материалы»."), "muted")
         lay.addWidget(self.hint)
 
         scroll = QScrollArea()
@@ -133,7 +134,7 @@ class InventoryTab(QWidget):
             sl.setContentsMargins(0, 0, 0, 0)
             sl.setSpacing(10)
             header = QHBoxLayout()
-            header.addWidget(label(title, "h2"))
+            header.addWidget(label(tr(title), "h2"))
             header.addStretch(1)
             sl.addLayout(header)
             flow_host = QWidget()
@@ -159,7 +160,8 @@ class InventoryTab(QWidget):
         self.changed.emit()
 
     def _reset(self):
-        if QMessageBox.question(self, "Обнулить склад", "Обнулить все материалы на складе?") != QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, tr("Обнулить склад"), tr("Обнулить все материалы на складе?")) \
+                != QMessageBox.StandardButton.Yes:
             return
         self.state.inventory.clear()
         self.reload_values()
@@ -183,11 +185,13 @@ class InventoryTab(QWidget):
         for mid, cell in self.cells.items():
             cell.set_need(needs.get(mid, 0))
         parts = [
-            f"{exp_title(kind)}: нужно <b>{fmt_int(exp)}</b> ({exp_in_items(self.gd, kind, exp)})"
+            tr("{title}: нужно <b>{n}</b> ({items})", title=exp_title(kind), n=fmt_int(exp),
+               items=exp_in_items(self.gd, kind, exp))
             for kind, exp in exp_needs.items()
             if exp > 0
         ]
-        self.exp_info.setText(" &nbsp;·&nbsp; ".join(parts) or "Книги опыта и руда считаются по сумме опыта, а не поштучно.")
+        self.exp_info.setText(" &nbsp;·&nbsp; ".join(parts)
+                              or tr("Книги опыта и руда считаются по сумме опыта, а не поштучно."))
         self._apply_filter()
 
     def _apply_filter(self):

@@ -6,8 +6,8 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QThread, QTimer, QUrl, Signal
-from PySide6.QtGui import QAction, QDesktopServices, QKeySequence, QShortcut
+from PySide6.QtCore import QLocale, QSize, Qt, QThread, QTimer, QUrl, Signal
+from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -23,15 +23,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import __version__, app_update, updater
+from .. import __version__, app_update, i18n, updater
 from ..allocate import allocate
 from ..gamedata import GameData
+from ..i18n import N_, tr
 from ..storage import UserState, requirements_for, resolve_entry, save_state
 from .icons import IconStore, svg_icon, svg_pixmap
 from .app_update_dialog import AppUpdateDialog, UpdateChecker
 from .icon_download import IconDownloadDialog
 from .import_dialog import ImportDialog
 from .inventory_tab import InventoryTab
+from .language import apply_language
 from .onboarding import ADD, IMPORT, OnboardingDialog
 from .plan_tab import PlanTab
 from .result_tab import ResultTab
@@ -40,7 +42,7 @@ from .theme import ACCENT, FAINT, GREEN, MUTED, TEXT, style_window
 from .update_dialog import UpdateDialog
 from .widgets import Toggle, button, label
 
-NAV = (("План", "plan"), ("Склад", "box"), ("Распределение", "pie"), ("Сегодня", "calendar"))
+NAV = ((N_("План"), "plan"), (N_("Склад"), "box"), (N_("Распределение"), "pie"), (N_("Сегодня"), "calendar"))
 
 
 class BetaWorker(QThread):
@@ -68,6 +70,19 @@ class MainWindow(QMainWindow):
         self._beta_worker: BetaWorker | None = None
         self._update_checker: UpdateChecker | None = None
 
+        self._recalc_timer = QTimer(self, singleShot=True, interval=120)
+        self._recalc_timer.timeout.connect(self.recalc)
+        self._save_timer = QTimer(self, singleShot=True, interval=700)
+        self._save_timer.timeout.connect(self.save)
+
+        for i in range(len(NAV)):
+            QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, lambda i=i: self._go(i))
+        self.stack: QStackedWidget | None = None
+        self._build_ui()
+
+    def _build_ui(self):
+        """Боковая панель и страницы. При смене языка строятся заново, открытая страница остаётся."""
+        page = max(self.stack.currentIndex(), 0) if self.stack is not None else 0
         central = QWidget()
         root = QHBoxLayout(central)
         root.setContentsMargins(0, 0, 0, 0)
@@ -76,15 +91,8 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         root.addWidget(self.stack, 1)
         self.setCentralWidget(central)
-
-        self._recalc_timer = QTimer(self, singleShot=True, interval=120)
-        self._recalc_timer.timeout.connect(self.recalc)
-        self._save_timer = QTimer(self, singleShot=True, interval=700)
-        self._save_timer.timeout.connect(self.save)
-
-        for i in range(len(NAV)):
-            QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, lambda i=i: self._go(i))
         self._build_pages()
+        self._go(page)
 
     # --- боковая панель
 
@@ -109,7 +117,7 @@ class MainWindow(QMainWindow):
         names = QVBoxLayout()
         names.setSpacing(0)
         names.addWidget(label("Vesper", "appTitle"))
-        names.addWidget(label("планировщик прокачки", "faint"))
+        names.addWidget(label(tr("планировщик прокачки"), "faint"))
         brand.addLayout(names, 1)
         lay.addLayout(brand)
         lay.addSpacing(22)
@@ -117,7 +125,7 @@ class MainWindow(QMainWindow):
         self.nav = QButtonGroup(self)
         self.nav.setExclusive(True)
         for i, (text, icon) in enumerate(NAV):
-            b = button(f"  {text}", "nav", svg_icon(icon, MUTED, 18))
+            b = button(f"  {tr(text)}", "nav", svg_icon(icon, MUTED, 18))
             b.setIconSize(QSize(18, 18))
             b.setCheckable(True)
             b.setToolTip(f"Ctrl+{i + 1}")
@@ -127,37 +135,40 @@ class MainWindow(QMainWindow):
         self.nav.idClicked.connect(self._go)
         lay.addStretch(1)
 
-        self.allow_craft = Toggle("Алхимия 3 → 1")
+        self.allow_craft = Toggle(tr("Алхимия 3 → 1"))
         self.allow_craft.setChecked(self.state.allow_craft)
-        self.allow_craft.setToolTip("Если старших материалов не хватает, крафтить их из младших")
+        self.allow_craft.setToolTip(tr("Если старших материалов не хватает, крафтить их из младших"))
         self.allow_craft.toggled.connect(self._on_craft_toggled)
         lay.addWidget(self.allow_craft)
         lay.addSpacing(10)
 
-        update = button("Обновить базу", "", svg_icon("refresh", TEXT, 16))
+        update = button(tr("Обновить базу"), "", svg_icon("refresh", TEXT, 16))
         update.clicked.connect(self.open_update)
         lay.addWidget(update)
-        more = button("Ещё", "ghost", svg_icon("more", MUTED, 16))
+        more = button(tr("Ещё"), "ghost", svg_icon("more", MUTED, 16))
         menu = QMenu(more)
         for text, slot in (
-            ("Импорт склада из игры…", self.open_import),
+            (N_("Импорт склада из игры…"), self.open_import),
             (None, None),
-            ("Экспорт плана и склада…", self._export),
-            ("Импорт плана и склада…", self._import),
+            (N_("Экспорт плана и склада…"), self._export),
+            (N_("Импорт плана и склада…"), self._import),
             (None, None),
-            ("Скачать все иконки…", lambda: IconDownloadDialog(self, self.gd, self.icons).exec()),
-            ("Открыть папку с данными", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.app_dir)))),
+            (N_("Скачать все иконки…"), lambda: IconDownloadDialog(self, self.gd, self.icons).exec()),
+            (N_("Открыть папку с данными"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.app_dir)))),
             (None, None),
-            ("Как пользоваться", self.show_onboarding),
-            ("Проверить обновления", lambda: self.check_app_update(manual=True)),
-            ("О программе", self._about),
+            (N_("Язык"), None),
+            (N_("Как пользоваться"), self.show_onboarding),
+            (N_("Проверить обновления"), lambda: self.check_app_update(manual=True)),
+            (N_("О программе"), self._about),
         ):
             if text is None:
                 menu.addSeparator()
-                continue
-            act = QAction(text, menu)
-            act.triggered.connect(slot)
-            menu.addAction(act)
+            elif slot is None:
+                menu.addMenu(self._language_menu(menu, tr(text)))
+            else:
+                act = QAction(tr(text), menu)
+                act.triggered.connect(slot)
+                menu.addAction(act)
         more.setMenu(menu)
         more.setStyleSheet("QPushButton::menu-indicator { width: 0; }")
         lay.addWidget(more)
@@ -169,13 +180,26 @@ class MainWindow(QMainWindow):
         lay.addWidget(self.save_label)
         return side
 
+    def _language_menu(self, parent: QMenu, title: str) -> QMenu:
+        """Языки подписаны самоназваниями: вернуться к своему можно, даже не понимая текущий."""
+        menu = QMenu(title, parent)
+        group = QActionGroup(menu)
+        for code, name in i18n.LANGUAGES.items():
+            act = QAction(name, menu, checkable=True, checked=code == i18n.language())
+            # меню, из которого выбрали язык, само перестраивается: переключаем после выхода из обработчика
+            act.triggered.connect(lambda _=False, code=code: QTimer.singleShot(0, lambda: self.set_language(code)))
+            group.addAction(act)
+            menu.addAction(act)
+        return menu
+
     def _update_version_label(self):
         meta, beta = self.gd.meta, self.gd.beta_meta
-        text = f"Релиз {meta.get('game_version', '?')} · genshin-db {meta.get('genshin_db', '?')}"
+        text = tr("Релиз {game} · genshin-db {db}", game=meta.get("game_version", "?"), db=meta.get("genshin_db", "?"))
         if beta:
-            text += f"<br><span style='color:{ACCENT}'>Бета {beta.get('version', '?')} · новых: {self.gd.beta_count}</span>"
+            text += "<br>" + tr("<span style='color:{color}'>Бета {version} · новых: {count}</span>", color=ACCENT,
+                                version=beta.get("version", "?"), count=self.gd.beta_count)
         else:
-            text += "<br>Бета не загружена"
+            text += "<br>" + tr("Бета не загружена")
         self.version_label.setText(text)
 
     def _go(self, idx: int):
@@ -210,11 +234,27 @@ class MainWindow(QMainWindow):
         try:
             gd = GameData.load()
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "База", f"Не удалось загрузить обновлённые данные:\n{exc}")
+            QMessageBox.warning(self, tr("База"), tr("Не удалось загрузить обновлённые данные:\n{error}", error=exc))
             return
         self.gd = gd
         self.state.plan[:] = [e for e in self.state.plan if resolve_entry(gd, e)]
         self._build_pages()
+        self.save()
+
+    # --- язык
+
+    def set_language(self, lang: str):
+        """Переключает язык сразу: база перечитывается с названиями на новом языке, окно строится заново."""
+        if lang == i18n.language():
+            return
+        apply_language(lang)
+        self.setLocale(QLocale())  # разряды в полях ввода - по правилам нового языка
+        self.state.language = lang
+        try:
+            self.gd = GameData.load()
+        except (OSError, ValueError):
+            pass  # тексты всё равно переключатся, названия - со следующим запуском
+        self._build_ui()
         self.save()
 
     def open_import(self):
@@ -223,7 +263,7 @@ class MainWindow(QMainWindow):
             self.plan.rebuild()
             self.inventory.reload_values()
             self._on_changed()
-            QMessageBox.information(self, "Импорт", dlg.summary_text())
+            QMessageBox.information(self, tr("Импорт"), dlg.summary_text())
 
     def open_update(self, first_run: bool = False):
         dlg = UpdateDialog(self, first_run)
@@ -252,6 +292,12 @@ class MainWindow(QMainWindow):
 
     def show_onboarding(self):
         dlg = OnboardingDialog(self, self.gd, self.icons, self.state.allow_craft)
+
+        def switch(lang: str):
+            self.set_language(lang)
+            dlg.retranslate(self.gd)
+
+        dlg.language_changed.connect(switch)
         dlg.exec()
         self.state.onboarded = True
         self.allow_craft.setChecked(dlg.allow_craft)
@@ -272,9 +318,9 @@ class MainWindow(QMainWindow):
         checker.found.connect(lambda release: self._on_app_update(release, manual))
         if manual:
             checker.latest.connect(lambda: QMessageBox.information(
-                self, "Обновления", f"У вас последняя версия: Vesper {__version__}."))
+                self, tr("Обновления"), tr("У вас последняя версия: Vesper {version}.", version=__version__)))
             checker.failed.connect(lambda error: QMessageBox.warning(
-                self, "Обновления", f"Не получилось проверить обновления:\n{error}"))
+                self, tr("Обновления"), tr("Не получилось проверить обновления:\n{error}", error=error)))
         for signal in (checker.found, checker.latest, checker.failed):
             signal.connect(self._forget_checker)
         checker.check()
@@ -302,7 +348,8 @@ class MainWindow(QMainWindow):
         try:
             app_update.launch(kind, dlg.ready)
         except OSError as exc:
-            QMessageBox.warning(self, "Обновление", f"Не получилось запустить {dlg.ready.name}:\n{exc}")
+            QMessageBox.warning(self, tr("Обновление"),
+                                tr("Не получилось запустить {name}:\n{error}", name=dlg.ready.name, error=exc))
             return
         self.close()
 
@@ -311,7 +358,7 @@ class MainWindow(QMainWindow):
     def _auto_update_beta(self):
         if not updater.beta_is_stale() or (self._beta_worker and self._beta_worker.isRunning()):
             return
-        self.version_label.setText(self.version_label.text() + "<br>проверяю бету…")
+        self.version_label.setText(self.version_label.text() + "<br>" + tr("проверяю бету…"))
         self._beta_worker = BetaWorker(self)
         self._beta_worker.done.connect(self._on_auto_beta)
         self._beta_worker.start()
@@ -340,7 +387,7 @@ class MainWindow(QMainWindow):
     def _on_changed(self):
         self._recalc_timer.start()
         self._save_timer.start()
-        self.save_label.setText("Сохранение…")
+        self.save_label.setText(tr("Сохранение…"))
 
     def _on_craft_toggled(self, checked: bool):
         self.state.allow_craft = checked
@@ -365,9 +412,9 @@ class MainWindow(QMainWindow):
     def save(self):
         try:
             save_state(self.state, self.state_path)
-            self.save_label.setText(f"<span style='color:{GREEN}'>●</span> Сохранено")
+            self.save_label.setText(f"<span style='color:{GREEN}'>●</span> " + tr("Сохранено"))
         except OSError as exc:
-            self.save_label.setText(f"Не удалось сохранить: {exc}")
+            self.save_label.setText(tr("Не удалось сохранить: {error}", error=exc))
 
     def closeEvent(self, event):
         self._save_timer.stop()
@@ -377,21 +424,21 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
     def _export(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Экспорт", str(self.app_dir / "genshin_plan.json"), "JSON (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Экспорт"), str(self.app_dir / "genshin_plan.json"), "JSON (*.json)")
         if path:
             save_state(self.state, Path(path))
 
     def _import(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Импорт", str(self.app_dir), "JSON (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Импорт"), str(self.app_dir), "JSON (*.json)")
         if not path:
             return
-        if QMessageBox.question(self, "Импорт", "Заменить текущий план и склад данными из файла?") \
+        if QMessageBox.question(self, tr("Импорт"), tr("Заменить текущий план и склад данными из файла?")) \
                 != QMessageBox.StandardButton.Yes:
             return
         try:
             loaded = UserState.from_json(json.loads(Path(path).read_text(encoding="utf-8")))
         except (OSError, ValueError, TypeError) as exc:
-            QMessageBox.warning(self, "Импорт", f"Не удалось прочитать файл:\n{exc}")
+            QMessageBox.warning(self, tr("Импорт"), tr("Не удалось прочитать файл:\n{error}", error=exc))
             return
         self.state.inventory.clear()
         self.state.inventory.update(loaded.inventory)
@@ -403,14 +450,14 @@ class MainWindow(QMainWindow):
 
     def _about(self):
         meta, beta = self.gd.meta, self.gd.beta_meta
-        QMessageBox.about(
-            self,
-            "О программе",
-            f"<b>Vesper {__version__}</b>, планировщик прокачки для Genshin Impact.<br><br>"
-            f"Данные игры {meta.get('game_version', '?')}: <a href='https://github.com/theBowja/genshin-db'>genshin-db</a> "
-            f"{meta.get('genshin_db', '?')}, обновлены {meta.get('built', '?')}.<br>"
-            + (f"Бета {beta.get('version')}: nanoka.cc, обновлена {beta.get('built')}.<br>" if beta else "")
-            + "Иконки берутся с gi.yatta.moe, enka.network и nanoka.cc и хранятся в папке cache.<br><br>"
-            f"<span style='color:{FAINT}'>Бета взята из утечек и к релизу может поменяться. "
-            "Проект не связан с HoYoverse.</span>",
-        )
+        text = tr("<b>Vesper {version}</b>, планировщик прокачки для Genshin Impact.", version=__version__) + "<br><br>"
+        text += tr("Данные игры {game}: <a href='https://github.com/theBowja/genshin-db'>genshin-db</a> {db}, "
+                   "обновлены {built}.", game=meta.get("game_version", "?"), db=meta.get("genshin_db", "?"),
+                   built=meta.get("built", "?")) + "<br>"
+        if beta:
+            text += tr("Бета {version}: nanoka.cc, обновлена {built}.", version=beta.get("version"),
+                       built=beta.get("built")) + "<br>"
+        text += tr("Иконки берутся с gi.yatta.moe, enka.network и nanoka.cc и хранятся в папке cache.") + "<br><br>"
+        text += f"<span style='color:{FAINT}'>" + tr("Бета взята из утечек и к релизу может поменяться. "
+                                                      "Проект не связан с HoYoverse.") + "</span>"
+        QMessageBox.about(self, tr("О программе"), text)

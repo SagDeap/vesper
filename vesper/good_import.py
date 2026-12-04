@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 
 from .calc import MAX_TALENT, ascension_phase, can_ascend, max_level
 from .gamedata import MORA, GameData
+from .i18n import tr
 from .storage import PlanEntry, UserState
 
 
@@ -65,7 +66,7 @@ def _int(value, default: int = 0) -> int:
 
 def parse_good(gd: GameData, data) -> GoodImport:
     if not isinstance(data, dict) or str(data.get("format", "")).upper() != "GOOD":
-        raise ValueError("Это не похоже на экспорт GOOD: в данных нет поля \"format\": \"GOOD\".")
+        raise ValueError(tr("Это не похоже на экспорт GOOD: в данных нет поля \"format\": \"GOOD\"."))
 
     materials = {}
     for m in sorted(gd.materials.values(), key=lambda m: m.beta):  # при совпадении имён - релизный материал
@@ -75,7 +76,7 @@ def parse_good(gd: GameData, data) -> GoodImport:
         characters.setdefault(good_slug(c.key), c.key)
     weapons = {good_slug(w.name_en): w.key for w in gd.weapons.values()}
 
-    result = GoodImport(source=str(data.get("source", "")) or "неизвестно")
+    result = GoodImport(source=str(data.get("source", "")) or tr("неизвестно"))
     by_id = data.get("materialIds")
     if isinstance(by_id, dict) and by_id:
         for key, count in by_id.items():

@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import __version__
+from .i18n import tr
 from .paths import APP_DIR, FROZEN, INSTALL_DIR
 
 REPO = "SagDeap/vesper"
@@ -31,6 +32,8 @@ RELEASES_PAGE = f"https://github.com/{REPO}/releases/latest"
 
 INSTALLER, PORTABLE = "installer", "portable"
 CLEANUP_ARG = "--cleanup-old"
+# Текст релиза: сначала по-русски, после этой строки - по-английски. На странице GitHub её не видно.
+EN_NOTES = "<!-- en -->"
 _ASSET_PATTERNS = {
     INSTALLER: re.compile(r"VesperSetup-[\d.]+\.exe"),
     PORTABLE: re.compile(r"Vesper-[\d.]+-portable\.exe"),
@@ -73,6 +76,13 @@ class Release:
     def version(self) -> str:
         return self.tag.removeprefix("v")
 
+    def notes_for(self, lang: str) -> str:
+        """Что нового на языке интерфейса. Если английской части нет, весь текст как есть."""
+        ru, mark, en = self.notes.partition(EN_NOTES)
+        if not mark:
+            return self.notes
+        return (en if lang == "en" else ru).strip()
+
 
 def parse_release(data: dict) -> Release | None:
     """Ответ GitHub API (releases/latest) -> Release; черновики и пре-релизы не предлагаем."""
@@ -106,14 +116,14 @@ def check_file(path: Path, asset: Asset) -> str | None:
     """None, если файл скачался целым, иначе что не так."""
     size = path.stat().st_size
     if asset.size and size != asset.size:
-        return f"файл скачался не полностью ({size} из {asset.size} байт)"
+        return tr("файл скачался не полностью ({size} из {total} байт)", size=size, total=asset.size)
     if asset.sha256:
         h = hashlib.sha256()
         with path.open("rb") as f:
             for chunk in iter(lambda: f.read(1 << 20), b""):
                 h.update(chunk)
         if h.hexdigest().lower() != asset.sha256.lower():
-            return "контрольная сумма не совпала с той, что на GitHub"
+            return tr("контрольная сумма не совпала с той, что на GitHub")
     return None
 
 
@@ -145,7 +155,7 @@ def _spawn(exe: Path, args: list[str]) -> None:
             raise
         params = subprocess.list2cmdline(args)
         if ctypes.windll.shell32.ShellExecuteW(None, "runas", str(exe), params, str(exe.parent), 1) <= 32:
-            raise OSError("Windows не дала запустить установщик с правами администратора") from exc
+            raise OSError(tr("Windows не дала запустить установщик с правами администратора")) from exc
 
 
 # --- переносная версия: убрать старый exe после обновления

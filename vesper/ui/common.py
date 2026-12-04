@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 from ..allocate import EntryAllocation
 from ..calc import Requirements
 from ..gamedata import CHARACTER_EXP_ITEMS, MORA, WEAPON_EXP_ITEMS, Character, GameData, Weapon
+from ..i18n import tr
 from ..storage import PlanEntry, UserState
 from .icons import IconStore
 from .theme import BLUE, ELEMENT_COLORS, GREEN, MUTED, RED, fmt_int, fmt_short
@@ -22,13 +23,14 @@ def level_text(level: int, ascended: bool) -> str:
 
 
 def entry_summary(gd: GameData, state: UserState, entry: PlanEntry) -> str:
-    parts = [f"Ур. {level_text(entry.cur_level, entry.cur_ascended)} → {level_text(entry.tgt_level, entry.tgt_ascended)}"]
+    parts = [tr("Ур. {cur} → {tgt}", cur=level_text(entry.cur_level, entry.cur_ascended),
+                tgt=level_text(entry.tgt_level, entry.tgt_ascended))]
     if entry.kind == "character" and entry.talents:
         cur = "/".join(str(t[0]) for t in entry.talents)
         tgt = "/".join(str(t[1]) for t in entry.talents)
-        parts.append(f"таланты {cur} → {tgt}")
+        parts.append(tr("таланты {cur} → {tgt}", cur=cur, tgt=tgt))
     if entry.kind == "weapon" and (owner := state.entry(entry.owner)) and owner.key in gd.characters:
-        parts.append(f"для: {gd.characters[owner.key].name}")
+        parts.append(tr("для: {name}", name=gd.characters[owner.key].name))
     return " · ".join(parts)
 
 
@@ -42,7 +44,7 @@ def exp_item(kind: str) -> tuple[int, int]:
 
 
 def exp_title(kind: str) -> str:
-    return "Опыт персонажа" if kind == "character" else "Опыт оружия"
+    return tr("Опыт персонажа") if kind == "character" else tr("Опыт оружия")
 
 
 def exp_in_items(gd: GameData, kind: str, exp: int) -> str:
@@ -68,11 +70,11 @@ def material_tooltip(gd: GameData, mid: int) -> str:
     mat = gd.material(mid)
     tip = mat.name if mat.name == mat.name_en else f"{mat.name}\n{mat.name_en}"
     if mat.beta:
-        tip += "\n(бета)"
+        tip += "\n" + tr("(бета)")
     if mat.weekdays:
-        tip += f"\nПодземелье: {mat.weekdays}"
+        tip += "\n" + tr("Подземелье: {days}", days=mat.weekdays)
     if mat.sources:
-        tip += "\n\nГде добыть:\n• " + "\n• ".join(mat.sources)
+        tip += "\n\n" + tr("Где добыть:") + "\n• " + "\n• ".join(mat.sources)
     return tip
 
 
@@ -85,9 +87,10 @@ def build_chips(gd: GameData, icons: IconStore, req: Requirements, alloc: EntryA
         tip = f"{exp_title(req.exp_kind)}: {fmt_int(req.exp)}\n{exp_in_items(gd, req.exp_kind, req.exp)}"
         status, color = "", ""
         if alloc and alloc.exp:
-            tip += f"\n\nСо склада: {items_used_text(gd, alloc.exp.items_used)}"
+            tip += "\n\n" + tr("Со склада: {items}", items=items_used_text(gd, alloc.exp.items_used))
             if alloc.exp.missing:
-                tip += f"\nНе хватает: {fmt_int(alloc.exp.missing)} ({exp_in_items(gd, req.exp_kind, alloc.exp.missing)})"
+                tip += "\n" + tr("Не хватает: {n} ({items})", n=fmt_int(alloc.exp.missing),
+                                 items=exp_in_items(gd, req.exp_kind, alloc.exp.missing))
                 status, color = f"−≈{fmt_short(-(-alloc.exp.missing // value))}", RED
             else:
                 status, color = "✓", GREEN
@@ -102,25 +105,25 @@ def build_chips(gd: GameData, icons: IconStore, req: Requirements, alloc: EntryA
         tip = material_tooltip(gd, mid)
         status, color = "", ""
         if line:
-            tip += f"\n\nНужно: {fmt_int(line.need)}\nСо склада: {fmt_int(line.from_stock)}"
+            tip += "\n\n" + tr("Нужно: {n}", n=fmt_int(line.need)) + "\n" + tr("Со склада: {items}", items=fmt_int(line.from_stock))
             if mid == MORA and alloc.craft_mora:
-                tip += f"\n(в т.ч. на крафт: {fmt_int(alloc.craft_mora)})"
+                tip += "\n" + tr("(в т.ч. на крафт: {n})", n=fmt_int(alloc.craft_mora))
             if line.crafted:
-                tip += f"\nСкрафтить: {fmt_int(line.crafted)}"
+                tip += "\n" + tr("Скрафтить: {n}", n=fmt_int(line.crafted))
                 family = gd.family(mid)
                 for s in alloc.crafts:
                     if s.result in family and family.index(s.result) <= family.index(mid):
                         tip += (f"\n   • {fmt_int(s.source_used)} × {gd.material(s.source).name}"
                                 f" → {fmt_int(s.count)} × {gd.material(s.result).name}")
             if line.missing:
-                tip += f"\nНе хватает: {fmt_int(line.missing)}"
+                tip += "\n" + tr("Не хватает: {n}", n=fmt_int(line.missing))
                 status, color = f"−{fmt_short(line.missing)}", RED
             elif line.crafted:
-                status, color = f"+{fmt_short(line.crafted)} крафт", BLUE
+                status, color = tr("+{n} крафт", n=fmt_short(line.crafted)), BLUE
             else:
                 status, color = "✓", GREEN
         else:
-            tip += f"\n\nНужно: {fmt_int(need)}"
+            tip += "\n\n" + tr("Нужно: {n}", n=fmt_int(need))
         shown = line.need if line else need
         chips.append(MaterialChip(icons, mat.icon, mat.rarity, fmt_short(shown), tip, status, color))
     return chips

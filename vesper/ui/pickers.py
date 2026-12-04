@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..gamedata import GameData
+from ..i18n import tr
 from .icons import IconStore, svg_icon
 from .theme import ACCENT, BORDER, GOLD, GREEN, MUTED, SURFACE, SURFACE_2, TEXT, style_window
 from .widgets import button, label, set_item_icon
@@ -88,7 +89,7 @@ class CardDelegate(QStyledItemDelegate):
             p.setBrush(QColor(ACCENT))
             p.drawRoundedRect(badge, 8, 8)
             p.setPen(QColor("#ffffff"))
-            p.drawText(badge, Qt.AlignmentFlag.AlignCenter, "БЕТА")
+            p.drawText(badge, Qt.AlignmentFlag.AlignCenter, tr("БЕТА"))
         if index.data(IN_PLAN):
             dot = QRectF(r.left() + 8, r.top() + 8, 16, 16)
             p.setPen(Qt.PenStyle.NoPen)
@@ -118,7 +119,7 @@ class PickerDialog(QDialog):
         bar = QHBoxLayout()
         bar.setSpacing(8)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Поиск по названию (рус. или англ.)")
+        self.search.setPlaceholderText(tr("Поиск по названию (рус. или англ.)"))
         self.search.setClearButtonEnabled(True)
         self.search.addAction(svg_icon("search", MUTED, 16), QLineEdit.ActionPosition.LeadingPosition)
         bar.addWidget(self.search, 1)
@@ -127,7 +128,7 @@ class PickerDialog(QDialog):
         for attr, title_ in filters:
             combo = QComboBox()
             values = sorted({it.attrs[attr] for it in items if it.attrs.get(attr)}, reverse=attr == "rarity")
-            combo.addItem(f"{title_}: все", ALL)
+            combo.addItem(tr("{title}: все", title=title_), ALL)
             for v in values:
                 combo.addItem(v, v)
             if preset and preset.get(attr) in values:
@@ -136,9 +137,9 @@ class PickerDialog(QDialog):
             bar.addWidget(combo)
             self.combos[attr] = combo
         status = QComboBox()
-        status.addItem("Все", ALL)
-        status.addItem("Вышедшие", "released")
-        status.addItem("Бета", "beta")
+        status.addItem(tr("Все"), ALL)
+        status.addItem(tr("Вышедшие"), "released")
+        status.addItem(tr("Бета"), "beta")
         status.currentIndexChanged.connect(self._apply_filter)
         bar.addWidget(status)
         self.status = status
@@ -161,9 +162,9 @@ class PickerDialog(QDialog):
             row.setData(RARITY, it.rarity)
             tip = f"{it.name}\n{it.name_en}" if it.name != it.name_en else it.name
             if it.beta:
-                tip += "\nБета: данные из утечек, к релизу могут поменяться"
+                tip += "\n" + tr("Бета: данные из утечек, к релизу могут поменяться")
             if it.in_plan:
-                tip += "\nУже в плане"
+                tip += "\n" + tr("Уже в плане")
             row.setToolTip(tip)
             self.list.addItem(row)
             set_item_icon(icons, row, it.icon, it.rarity, ICON)
@@ -173,8 +174,8 @@ class PickerDialog(QDialog):
         foot = QHBoxLayout()
         self.counter = label("", "faint")
         foot.addWidget(self.counter, 1)
-        cancel = button("Отмена")
-        ok = button("Добавить", "primary")
+        cancel = button(tr("Отмена"))
+        ok = button(tr("Добавить"), "primary")
         cancel.clicked.connect(self.reject)
         ok.clicked.connect(self.accept)
         foot.addWidget(cancel)
@@ -210,7 +211,7 @@ class PickerDialog(QDialog):
         current = self.list.currentItem()
         if first is not None and (current is None or current.isHidden()):
             self.list.setCurrentItem(first)
-        self.counter.setText(f"Найдено: {shown} · двойной клик добавляет в план")
+        self.counter.setText(tr("Найдено: {n} · двойной клик добавляет в план", n=shown))
 
     def accept(self):
         if self.selected_key():
@@ -245,8 +246,8 @@ def pick_character(parent: QWidget, gd: GameData, icons: IconStore, in_plan: set
         )
         for c in sorted(gd.characters.values(), key=_order)
     ]
-    dlg = PickerDialog(parent, icons, "Выбор персонажа", items,
-                       [("element", "Стихия"), ("weapon", "Оружие"), ("rarity", "Редкость")])
+    dlg = PickerDialog(parent, icons, tr("Выбор персонажа"), items,
+                       [("element", tr("Стихия")), ("weapon", tr("Оружие")), ("rarity", tr("Редкость"))])
     return dlg.selected_key() if dlg.exec() else None
 
 
@@ -255,6 +256,6 @@ def pick_weapon(parent: QWidget, gd: GameData, icons: IconStore, weapon_type: st
         PickItem(w.key, w.name, w.name_en, w.rarity, w.icon, {"weapon": w.weapon, "rarity": stars(w.rarity)}, beta=w.beta)
         for w in sorted(gd.weapons.values(), key=_order)
     ]
-    dlg = PickerDialog(parent, icons, "Выбор оружия", items, [("weapon", "Тип"), ("rarity", "Редкость")],
+    dlg = PickerDialog(parent, icons, tr("Выбор оружия"), items, [("weapon", tr("Тип")), ("rarity", tr("Редкость"))],
                        preset={"weapon": weapon_type} if weapon_type else None)
     return dlg.selected_key() if dlg.exec() else None

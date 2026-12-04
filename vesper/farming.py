@@ -15,19 +15,21 @@ from datetime import datetime, timedelta, timezone
 
 from .allocate import AllocationResult
 from .gamedata import MORA, GameData
+from .i18n import N_
 
 # --- серверы и дни
 
-SERVERS = {  # ключ -> (название, часовой пояс сервера относительно UTC)
-    "eu": ("Европа", 1),
-    "asia": ("Азия", 8),
-    "america": ("Америка", -5),
+SERVERS = {  # ключ -> (название, часовой пояс сервера относительно UTC); названия переводит tr() при показе
+    "eu": (N_("Европа"), 1),
+    "asia": (N_("Азия"), 8),
+    "america": (N_("Америка"), -5),
     "tw": ("TW, HK, MO", 8),
 }
 DEFAULT_SERVER = "eu"
 RESET_HOUR = 4
-WEEKDAYS = ("понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье")
-WEEKDAYS_SHORT = ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+WEEKDAYS = (N_("понедельник"), N_("вторник"), N_("среда"), N_("четверг"), N_("пятница"), N_("суббота"),
+            N_("воскресенье"))
+WEEKDAYS_SHORT = (N_("Пн"), N_("Вт"), N_("Ср"), N_("Чт"), N_("Пт"), N_("Сб"), N_("Вс"))
 
 
 def server_weekday(server: str, now: datetime | None = None) -> int:

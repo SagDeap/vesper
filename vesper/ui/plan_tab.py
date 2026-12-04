@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 from ..allocate import AllocationResult, EntryAllocation
 from ..calc import MAX_TALENT, TALENT_CAPS, ascension_phase, can_ascend, max_level
 from ..gamedata import GameData
+from ..i18n import N_, tr
 from ..storage import PlanEntry, UserState, new_entry, requirements_for
 from .common import build_chips, coverage, element_color, entry_object, entry_summary, page_header
 from .icons import IconStore, svg_icon, svg_pixmap
@@ -63,7 +64,7 @@ from .widgets import (
 
 UID = Qt.ItemDataRole.UserRole
 CARD_H = 92
-TALENT_KINDS = ("Обычная атака", "Элементальный навык", "Взрыв стихии")
+TALENT_KINDS = (N_("Обычная атака"), N_("Элементальный навык"), N_("Взрыв стихии"))
 
 
 @dataclass
@@ -158,7 +159,7 @@ class PlanDelegate(QStyledItemDelegate):
             bf.setBold(True)
             p.setFont(bf)
             p.setPen(QColor("#ffffff"))
-            p.drawText(badge, Qt.AlignmentFlag.AlignCenter, "БЕТА")
+            p.drawText(badge, Qt.AlignmentFlag.AlignCenter, tr("БЕТА"))
 
         # краткое описание
         f = QFont(option.font)
@@ -189,11 +190,11 @@ class PlanDelegate(QStyledItemDelegate):
             f.setBold(True)
             p.setFont(f)
             p.setPen(QColor(GREEN if done else (TEXT if info.coverage >= 0.5 else RED)))
-            text = "✓ всё есть" if done else f"{round(info.coverage * 100)}%"
+            text = tr("✓ всё есть") if done else f"{round(info.coverage * 100)}%"
             p.drawText(QRectF(bar.right() + 6, bar.top() - 7, 60, 20), Qt.AlignmentFlag.AlignVCenter, text)
         elif not info.enabled:
             p.setPen(QColor(FAINT))
-            p.drawText(QRectF(x, bar.top() - 7, 200, 20), Qt.AlignmentFlag.AlignVCenter, "не участвует в расчёте")
+            p.drawText(QRectF(x, bar.top() - 7, 200, 20), Qt.AlignmentFlag.AlignVCenter, tr("не участвует в расчёте"))
 
         # переключатель «участвует в расчёте»
         p.setOpacity(1.0)
@@ -238,7 +239,7 @@ class PlanList(QListWidget):
             p.setPen(QColor(FAINT))
             p.drawText(self.viewport().rect().adjusted(24, 0, -24, 0),
                        Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
-                       "План пуст.\nНажмите «Персонаж» или «Оружие» сверху,\nчтобы добавить первую цель.")
+                       tr("План пуст.\nНажмите «Персонаж» или «Оружие» сверху,\nчтобы добавить первую цель."))
             p.end()
 
 
@@ -247,8 +248,9 @@ class LevelRow:
 
     def __init__(self, grid: QGridLayout, row: int, title: str, on_change):
         self.level = Stepper(1, 90)
-        self.ascended = Toggle("возвышен")
-        self.ascended.setToolTip("Возвышение на этом уровне уже сделано.\nНапример, 80 и «возвышен» значит, что можно качать до 90.")
+        self.ascended = Toggle(tr("возвышен"))
+        self.ascended.setToolTip(tr("Возвышение на этом уровне уже сделано.\n"
+                                    "Например, 80 и «возвышен» значит, что можно качать до 90."))
         self.phase = label("", "faint")
         grid.addWidget(label(title, "muted"), row, 0)
         grid.addWidget(self.level, row, 1)
@@ -268,7 +270,7 @@ class LevelRow:
         self.ascended.setEnabled(possible)
         if not possible:
             self.ascended.setChecked(False)
-        self.phase.setText(f"фаза возвышения {self.current_phase(max_phase)} из {max_phase}")
+        self.phase.setText(tr("фаза возвышения {phase} из {total}", phase=self.current_phase(max_phase), total=max_phase))
 
     def current_phase(self, max_phase: int) -> int:
         return ascension_phase(self.level.value(), self.ascended.isChecked(), max_phase)
@@ -299,8 +301,8 @@ class EntryEditor(QWidget):
         ph_icon = QLabel()
         ph_icon.setPixmap(svg_pixmap("sparkle", ACCENT, 40))
         ph_lay.addWidget(ph_icon, alignment=Qt.AlignmentFlag.AlignHCenter)
-        ph_lay.addWidget(label("Здесь настраивается цель прокачки", "h2"), alignment=Qt.AlignmentFlag.AlignHCenter)
-        hint = label("Добавьте персонажа или оружие кнопками сверху\nи выберите карточку слева.", "muted")
+        ph_lay.addWidget(label(tr("Здесь настраивается цель прокачки"), "h2"), alignment=Qt.AlignmentFlag.AlignHCenter)
+        hint = label(tr("Добавьте персонажа или оружие кнопками сверху\nи выберите карточку слева."), "muted")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         ph_lay.addWidget(hint)
         ph_outer.addWidget(ph_card, alignment=Qt.AlignmentFlag.AlignHCenter)
@@ -331,28 +333,29 @@ class EntryEditor(QWidget):
         names.addWidget(self.summary)
         names.addStretch(1)
         row.addLayout(names, 1)
-        remove = button("", "ghost", svg_icon("trash", MUTED), "Убрать из плана")
+        remove = button("", "ghost", svg_icon("trash", MUTED), tr("Убрать из плана"))
         remove.clicked.connect(self.remove_requested.emit)
         row.addWidget(remove, alignment=Qt.AlignmentFlag.AlignTop)
         head.addLayout(row)
-        self.beta_note = label("Это бета: данные из утечек, к релизу материалы могут поменяться.", "faint")
+        self.beta_note = label(tr("Это бета: данные из утечек, к релизу материалы могут поменяться."), "faint")
         head.addWidget(self.beta_note)
         body.addWidget(head_card)
 
         # уровень
         level_card, level_lay = card()
-        level_lay.addWidget(label("Уровень и возвышение", "h2"))
+        level_lay.addWidget(label(tr("Уровень и возвышение"), "h2"))
         grid = QGridLayout()
         grid.setHorizontalSpacing(14)
         grid.setVerticalSpacing(10)
         grid.setColumnStretch(4, 1)
-        self.cur = LevelRow(grid, 0, "Сейчас", lambda *_: self._on_level("cur"))
-        self.tgt = LevelRow(grid, 1, "Цель", lambda *_: self._on_level("tgt"))
+        self.cur = LevelRow(grid, 0, tr("Сейчас"), lambda *_: self._on_level("cur"))
+        self.tgt = LevelRow(grid, 1, tr("Цель"), lambda *_: self._on_level("tgt"))
         level_lay.addLayout(grid)
         quick = QHBoxLayout()
         quick.setSpacing(6)
-        quick.addWidget(label("Быстро:", "faint"))
-        for text, level, asc in (("до 70", 70, False), ("до 80", 80, False), ("80+", 80, True), ("до 90", 90, False)):
+        quick.addWidget(label(tr("Быстро:"), "faint"))
+        for text, level, asc in ((tr("до {level}", level=70), 70, False), (tr("до {level}", level=80), 80, False),
+                                 ("80+", 80, True), (tr("до {level}", level=90), 90, False)):
             b = button(text, "pill")
             b.clicked.connect(lambda _=False, l=level, a=asc: self._set_target_level(l, a))
             quick.addWidget(b)
@@ -362,7 +365,7 @@ class EntryEditor(QWidget):
 
         # таланты
         self.talent_card, tl = card()
-        tl.addWidget(label("Таланты", "h2"))
+        tl.addWidget(label(tr("Таланты"), "h2"))
         tgrid = QGridLayout()
         tgrid.setHorizontalSpacing(12)
         tgrid.setVerticalSpacing(10)
@@ -377,7 +380,7 @@ class EntryEditor(QWidget):
             name = label("")
             name.setStyleSheet("font-weight: 600;")
             names.addWidget(name)
-            names.addWidget(label(TALENT_KINDS[i], "faint"))
+            names.addWidget(label(tr(TALENT_KINDS[i]), "faint"))
             cur, tgt = Stepper(1, MAX_TALENT, 32), Stepper(1, MAX_TALENT, 32)
             cur.valueChanged.connect(lambda *_, i=i: self._on_talent(i, "cur"))
             tgt.valueChanged.connect(lambda *_, i=i: self._on_talent(i, "tgt"))
@@ -392,7 +395,7 @@ class EntryEditor(QWidget):
         tl.addLayout(tgrid)
         tquick = QHBoxLayout()
         tquick.setSpacing(6)
-        tquick.addWidget(label("Все до:", "faint"))
+        tquick.addWidget(label(tr("Все до:"), "faint"))
         for lvl in (6, 8, 9, 10):
             b = button(str(lvl), "pill")
             b.clicked.connect(lambda _=False, l=lvl: self._set_all_talents(l))
@@ -405,7 +408,7 @@ class EntryEditor(QWidget):
 
         # владелец оружия
         self.owner_card, ol = card()
-        ol.addWidget(label("Для персонажа", "h2"))
+        ol.addWidget(label(tr("Для персонажа"), "h2"))
         self.owner = QComboBox()
         self.owner.currentIndexChanged.connect(self._on_owner)
         ol.addWidget(self.owner)
@@ -414,7 +417,7 @@ class EntryEditor(QWidget):
         # требования
         needs_card, nl = card()
         top = QHBoxLayout()
-        top.addWidget(label("Что нужно", "h2"))
+        top.addWidget(label(tr("Что нужно"), "h2"))
         top.addStretch(1)
         self.cov_text = label("", "muted")
         top.addWidget(self.cov_text)
@@ -422,9 +425,9 @@ class EntryEditor(QWidget):
         self.cov_bar = ProgressBar(8)
         nl.addWidget(self.cov_bar)
         legend = label(
-            f"<span style='color:{GREEN}'>✓ есть</span> &nbsp;·&nbsp; "
-            f"<span style='color:{BLUE}'>+N крафт</span> &nbsp;·&nbsp; "
-            f"<span style='color:{RED}'>−N не хватает</span> &nbsp;(с учётом приоритета и склада)",
+            f"<span style='color:{GREEN}'>{tr('✓ есть')}</span> &nbsp;·&nbsp; "
+            f"<span style='color:{BLUE}'>{tr('+N крафт')}</span> &nbsp;·&nbsp; "
+            f"<span style='color:{RED}'>{tr('−N не хватает')}</span> &nbsp;{tr('(с учётом приоритета и склада)')}",
             "faint",
         )
         nl.addWidget(legend)
@@ -455,9 +458,10 @@ class EntryEditor(QWidget):
         self.badges.addWidget(star)
         if entry.kind == "character":
             self.badges.addWidget(Badge(obj.element, element_color(obj)))
-        self.badges.addWidget(Badge(obj.weapon if entry.kind == "character" else f"Оружие · {obj.weapon}", MUTED))
+        self.badges.addWidget(Badge(obj.weapon if entry.kind == "character" else tr("Оружие · {type}", type=obj.weapon),
+                                    MUTED))
         if obj.beta:
-            self.badges.addWidget(Badge("БЕТА", ACCENT, solid=True))
+            self.badges.addWidget(Badge(tr("БЕТА"), ACCENT, solid=True))
         self.badges.addStretch(1)
         self.beta_note.setVisible(obj.beta)
         if obj.name != obj.name_en:
@@ -473,7 +477,7 @@ class EntryEditor(QWidget):
         if is_char:
             for i in range(3):
                 self.talent_icons[i].set_icon(obj.talent_icons[i], 0)
-                self.talent_names[i].setText(obj.talent_names[i] or TALENT_KINDS[i])
+                self.talent_names[i].setText(obj.talent_names[i] or tr(TALENT_KINDS[i]))
                 cur, tgt = self.talent_spins[i]
                 cur.setValue(entry.talents[i][0])
                 tgt.setValue(entry.talents[i][1])
@@ -486,12 +490,12 @@ class EntryEditor(QWidget):
     def _fill_owner_combo(self):
         self.owner.blockSignals(True)
         self.owner.clear()
-        self.owner.addItem("не выбран", None)
+        self.owner.addItem(tr("не выбран"), None)
         weapon = self.gd.weapons[self.entry.key]
         for e in self.state.plan:
             if e.kind == "character":
                 ch = self.gd.characters[e.key]
-                mark = "" if ch.weapon == weapon.weapon else "  (другой тип оружия)"
+                mark = "" if ch.weapon == weapon.weapon else "  " + tr("(другой тип оружия)")
                 self.owner.addItem(ch.name + mark, e.uid)
         self.owner.setCurrentIndex(max(self.owner.findData(self.entry.owner), 0))
         self.owner.blockSignals(False)
@@ -573,8 +577,9 @@ class EntryEditor(QWidget):
         text = ""
         if top > cap:
             need = next(p for p, c in enumerate(TALENT_CAPS) if c >= top)
-            text = (f"Таланты до {top} требуют фазы возвышения {need}, а цель по уровню - фаза {phase} "
-                    f"(максимум таланта {cap}). Материалы посчитаны, но в игре сначала нужно возвысить персонажа.")
+            text = tr("Таланты до {top} требуют фазы возвышения {need}, а цель по уровню - фаза {phase} "
+                      "(максимум таланта {cap}). Материалы посчитаны, но в игре сначала нужно возвысить персонажа.",
+                      top=top, need=need, phase=phase, cap=cap)
         self.talent_warning.setText(text)
         self.talent_warning.setVisible(bool(text))
 
@@ -588,14 +593,14 @@ class EntryEditor(QWidget):
         alloc = self._alloc if self.entry.enabled else None
         if alloc is None:
             self.cov_bar.setVisible(False)
-            self.cov_text.setText("цель выключена" if not self.entry.enabled else "")
+            self.cov_text.setText(tr("цель выключена") if not self.entry.enabled else "")
         else:
             cov = coverage(alloc)
             self.cov_bar.setVisible(True)
             self.cov_bar.set_value(cov)
-            self.cov_text.setText("всё есть ✓" if alloc.complete else f"обеспечено {round(cov * 100)}%")
+            self.cov_text.setText(tr("всё есть ✓") if alloc.complete else tr("обеспечено {pct}%", pct=round(cov * 100)))
         if req.is_empty():
-            self.needs_flow.addWidget(label("Ничего не нужно, цель уже достигнута.", "muted"))
+            self.needs_flow.addWidget(label(tr("Ничего не нужно, цель уже достигнута."), "muted"))
             return
         for chip in build_chips(self.gd, self.icons, req, alloc):
             self.needs_flow.addWidget(chip)
@@ -612,9 +617,10 @@ class PlanTab(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(28, 24, 28, 20)
         lay.setSpacing(18)
-        head, actions = page_header("План прокачки", "Порядок карточек и есть приоритет: кто выше, тот первым забирает ресурсы.")
-        self.add_char = button("Персонаж", "primary", svg_icon("plus", "#ffffff"))
-        self.add_weapon = button("Оружие", "", svg_icon("plus", TEXT))
+        head, actions = page_header(tr("План прокачки"),
+                                    tr("Порядок карточек и есть приоритет: кто выше, тот первым забирает ресурсы."))
+        self.add_char = button(tr("Персонаж"), "primary", svg_icon("plus", "#ffffff"))
+        self.add_weapon = button(tr("Оружие"), "", svg_icon("plus", TEXT))
         actions.addWidget(self.add_char)
         actions.addWidget(self.add_weapon)
         lay.addLayout(head)
@@ -632,12 +638,12 @@ class PlanTab(QWidget):
         llay.addWidget(self.list, 1)
         tools = QHBoxLayout()
         tools.setSpacing(4)
-        self.up = button("", "ghost", svg_icon("up", MUTED), "Выше по приоритету")
-        self.down = button("", "ghost", svg_icon("down", MUTED), "Ниже по приоритету")
-        self.remove = button("", "ghost", svg_icon("trash", MUTED), "Убрать из плана (Delete)")
+        self.up = button("", "ghost", svg_icon("up", MUTED), tr("Выше по приоритету"))
+        self.down = button("", "ghost", svg_icon("down", MUTED), tr("Ниже по приоритету"))
+        self.remove = button("", "ghost", svg_icon("trash", MUTED), tr("Убрать из плана (Delete)"))
         for b in (self.up, self.down, self.remove):
             tools.addWidget(b)
-        tools.addWidget(label("карточки можно перетаскивать", "faint"))
+        tools.addWidget(label(tr("карточки можно перетаскивать"), "faint"))
         tools.addStretch(1)
         llay.addLayout(tools)
         split.addWidget(left)
@@ -790,7 +796,8 @@ class PlanTab(QWidget):
         if entry is None:
             return
         name = entry_object(self.gd, entry).name
-        if QMessageBox.question(self, "Убрать из плана", f"Убрать «{name}» из плана?") != QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, tr("Убрать из плана"), tr("Убрать «{name}» из плана?", name=name)) \
+                != QMessageBox.StandardButton.Yes:
             return
         row = self.state.plan.index(entry)
         self.state.plan.remove(entry)

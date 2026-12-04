@@ -46,10 +46,12 @@ class UserState:
     resin_now: int = 0  # запас смолы: оригинальная сейчас, густая и хрупкая (с мимолётной) в штуках
     condensed_resin: int = 0
     fragile_resin: int = 0
+    language: str = ""  # "ru" или "en"; пусто - ещё не выбран, возьмётся из языка системы
 
     def to_json(self) -> dict:
         return {
             "version": STATE_VERSION,
+            "language": self.language,
             "allow_craft": self.allow_craft,
             "onboarded": self.onboarded,
             "skip_version": self.skip_version,
@@ -75,6 +77,7 @@ class UserState:
             resin_now=int(d.get("resin_now", 0)),
             condensed_resin=int(d.get("condensed_resin", 0)),
             fragile_resin=int(d.get("fragile_resin", 0)),
+            language=str(d.get("language", "ru")),  # сохранения до 1.2 - из русской версии, её и оставляем
         )
 
     def entry(self, uid: str | None) -> PlanEntry | None:

@@ -92,7 +92,11 @@ class BetaNamesTest(unittest.TestCase):
         self.assertEqual(chars[10000202]["name"], "Живчик")
         self.assertEqual(chars[10000202]["name_en"], "Freshboy")
         self.assertEqual(chars[10000202]["talent_names"], ["Удар", "Рывок", "Финал"])
+        # английское остаётся рядом: его показывает английский интерфейс
+        self.assertEqual(chars[10000202]["talent_names_en"], ["Freshboy skill 0", "Freshboy skill 1", "Freshboy skill 2"])
+        self.assertEqual(chars[10000202]["weapon_en"], "Claymore")
         self.assertEqual(self.by_id(beta["weapons"])[12901]["name"], "Поддельный клинок")
+        self.assertEqual(self.by_id(beta["weapons"])[12901]["weapon_en"], "Claymore")
         self.assertEqual(beta["materials"][str(MAT)]["name"], "Странный осколок")
         self.assertEqual(beta["materials"][str(MAT)]["name_en"], "Odd Shard")
         # кого в источнике нет, остаётся по-английски

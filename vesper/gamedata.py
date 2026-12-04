@@ -2,6 +2,10 @@
 
 Склеиваются из data/released.json (genshin-db) и data/beta.json (бета с nanoka.cc).
 При совпадении id побеждает релиз - бета-запись исчезает сама, когда персонаж выходит.
+
+Названия берутся на языке интерфейса (i18n.language() в момент загрузки): поле name - то, что
+показываем, name_en - всегда английское (по нему сопоставляется импорт GOOD). Поменялся язык -
+базу нужно загрузить заново.
 """
 
 from __future__ import annotations
@@ -11,31 +15,42 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
-from .paths import data_file
+from .i18n import EN, N_, language, tr
+from .paths import BUNDLED_DATA_DIR, data_file
 
 MORA = 202
 # (id, опыт) - от крупных к мелким
 CHARACTER_EXP_ITEMS = ((104003, 20000), (104002, 5000), (104001, 1000))
 WEAPON_EXP_ITEMS = ((104013, 10000), (104012, 2000), (104011, 400))
 
-# Порядок и названия групп материалов в интерфейсе
+# Порядок и названия групп материалов в интерфейсе (переводит tr() при показе)
 GROUPS = {
-    "mora_exp": "Мора и опыт",
-    "gem": "Камни возвышения",
-    "boss": "Материалы боссов",
-    "local": "Диковинки регионов",
-    "common": "Материалы с обычных врагов",
-    "book": "Книги талантов",
-    "weekly": "Материалы еженедельных боссов",
-    "crown": "Корона прозрения",
-    "weapon": "Материалы возвышения оружия",
-    "elite": "Материалы с элитных врагов",
-    "other": "Прочее",
+    "mora_exp": N_("Мора и опыт"),
+    "gem": N_("Камни возвышения"),
+    "boss": N_("Материалы боссов"),
+    "local": N_("Диковинки регионов"),
+    "common": N_("Материалы с обычных врагов"),
+    "book": N_("Книги талантов"),
+    "weekly": N_("Материалы еженедельных боссов"),
+    "crown": N_("Корона прозрения"),
+    "weapon": N_("Материалы возвышения оружия"),
+    "elite": N_("Материалы с элитных врагов"),
+    "other": N_("Прочее"),
 }
 GROUP_ORDER = {g: i for i, g in enumerate(GROUPS)}
 
 # Дни, когда открыто подземелье (книги талантов и материалы оружия)
-WEEKDAYS = {1: "Пн · Чт · Вс", 2: "Вт · Пт · Вс", 3: "Ср · Сб · Вс"}
+WEEKDAYS = {1: N_("Пн · Чт · Вс"), 2: N_("Вт · Пт · Вс"), 3: N_("Ср · Сб · Вс")}
+# Тип оружия по-английски, если в базе старого формата его нет (см. RELEASED_SCHEMA)
+WEAPON_EN = {
+    "WEAPON_SWORD_ONE_HAND": "Sword",
+    "WEAPON_CLAYMORE": "Claymore",
+    "WEAPON_POLE": "Polearm",
+    "WEAPON_BOW": "Bow",
+    "WEAPON_CATALYST": "Catalyst",
+}
+# Формат released.json: 2 - добавлены английские таланты, источники добычи и тип оружия
+RELEASED_SCHEMA = 2
 
 Cost = tuple[tuple[int, int], ...]
 
@@ -43,7 +58,7 @@ Cost = tuple[tuple[int, int], ...]
 @dataclass(frozen=True)
 class Material:
     id: int
-    name: str
+    name: str  # на языке интерфейса, как и sources
     name_en: str
     rarity: int
     icon: str
@@ -61,7 +76,7 @@ class Material:
 
     @property
     def weekdays(self) -> str:
-        return WEEKDAYS.get(self.week, "")
+        return tr(WEEKDAYS[self.week]) if self.week in WEEKDAYS else ""
 
 
 @dataclass(frozen=True)
@@ -100,7 +115,7 @@ class Character:
     name: str
     name_en: str
     rarity: int
-    element: str
+    element: str  # стихия и тип оружия - на языке интерфейса
     element_en: str
     weapon: str
     icon: str
@@ -140,63 +155,96 @@ def _cost(rows) -> Cost:
     return tuple((int(mid), int(cnt)) for mid, cnt in rows)
 
 
-def _material(mid: str, m: dict, week: int) -> Material:
+def _material(mid: str, m: dict, week: int, en: bool) -> Material:
     return Material(
         id=int(mid),
-        name=m["name"],
+        name=m["name_en"] if en else m["name"],
         name_en=m["name_en"],
         rarity=m["rarity"],
         icon=m["icon"],
         group=m["group"],
         family=m["sort"][0],
         tier=m["sort"][1],
-        sources=tuple(m.get("sources", ())),
+        sources=tuple(m.get("sources_en" if en else "sources", ())),
         week=m.get("week") or week,
         beta=m.get("beta", False),
         domain=m.get("domain", ""),
     )
 
 
-def _character(c: dict) -> Character:
+def _weapon_type(d: dict, en: bool) -> str:
+    if not en:
+        return d["weapon"]
+    return d.get("weapon_en") or WEAPON_EN.get(d.get("weapon_type", ""), d.get("weapon_type", ""))
+
+
+def _character(c: dict, en: bool) -> Character:
     if "talents_per" in c:
         talents = tuple(tuple(_cost(lv) for lv in t) for t in c["talents_per"])
     else:
         talents = (tuple(_cost(lv) for lv in c["talents"]),) * 3
+    # в базе старого формата английских талантов нет: пусто, тогда экран подпишет их «Normal Attack» и т.п.
+    talent_names = (c.get("talent_names_en") or ("",) * 3) if en else c["talent_names"]
     return Character(
         key=c["key"],
         id=c["id"],
-        name=c["name"],
+        name=c["name_en"] if en else c["name"],
         name_en=c["name_en"],
         rarity=c["rarity"],
-        element=c["element"],
+        element=c["element_en"] if en else c["element"],
         element_en=c["element_en"],
-        weapon=c["weapon"],
+        weapon=_weapon_type(c, en),
         icon=c["icon"],
         ascension=tuple(_cost(p) for p in c["ascension"]),
         talents=talents,
-        talent_names=tuple(c["talent_names"]),
+        talent_names=tuple(talent_names),
         talent_icons=tuple(c["talent_icons"]),
         beta=c.get("beta", False),
     )
 
 
-def _weapon(w: dict) -> Weapon:
+def _weapon(w: dict, en: bool) -> Weapon:
     return Weapon(
         key=w["key"],
         id=w["id"],
-        name=w["name"],
+        name=w["name_en"] if en else w["name"],
         name_en=w["name_en"],
         rarity=w["rarity"],
-        weapon=w["weapon"],
+        weapon=_weapon_type(w, en),
         icon=w["icon"],
         ascension=tuple(_cost(p) for p in w["ascension"]),
         beta=w.get("beta", False),
     )
 
 
+def _version(text: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in text.split(".") if x.isdigit())
+
+
+def _load_released() -> dict:
+    """Обновлённая база. Но если она старого формата (без английских талантов и источников), а во вшитой
+    та же версия genshin-db или новее, - вшитая. Более новую обновлённую не меняем на старую вшитую:
+    в ней могут быть персонажи из плана, которых во вшитой ещё нет."""
+    path = data_file("released.json")
+    released = json.loads(path.read_text(encoding="utf-8"))
+    bundled_path = BUNDLED_DATA_DIR / "released.json"
+    if released.get("meta", {}).get("schema", 1) >= RELEASED_SCHEMA or path == bundled_path:
+        return released
+    try:
+        bundled = json.loads(bundled_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return released
+    meta, fresh = released.get("meta", {}), bundled.get("meta", {})
+    if fresh.get("schema", 1) >= RELEASED_SCHEMA and _version(fresh.get("genshin_db", "")) >= _version(meta.get("genshin_db", "")):
+        return bundled
+    return released
+
+
 class GameData:
-    def __init__(self, released: dict, beta: dict | None = None):
+    def __init__(self, released: dict, beta: dict | None = None, lang: str | None = None):
         beta = beta or {}
+        self.lang = lang or language()
+        en = self.lang == EN
         weekdays = {int(k): v for k, v in beta.get("weekdays", {}).items()}
         self.meta: dict = dict(released.get("meta", {}))
         self.beta_meta: dict = beta.get("meta", {})
@@ -205,18 +253,20 @@ class GameData:
         for source in (released, beta):
             for mid, m in source.get("materials", {}).items():
                 if int(mid) not in self.materials:
-                    self.materials[int(mid)] = _material(mid, m, weekdays.get(int(mid), 0))
+                    self.materials[int(mid)] = _material(mid, m, weekdays.get(int(mid), 0), en)
 
         self.domains: dict[str, Domain] = {}
         self.bosses: dict[str, Boss] = {}
         for source in (released, beta):
             for key, d in source.get("domains", {}).items():
+                name_en, place_en, region_en = d.get("name_en", d["name"]), d.get("place_en", ""), d.get("region_en", "")
                 self.domains.setdefault(key, Domain(
-                    key, d["name"], d.get("name_en", d["name"]), d.get("place", ""), d.get("place_en", ""),
-                    d.get("region", ""), d.get("region_en", ""), d.get("kind", "talent"),
+                    key, name_en if en else d["name"], name_en, place_en if en else d.get("place", ""), place_en,
+                    region_en if en else d.get("region", ""), region_en, d.get("kind", "talent"),
                 ))
             for key, b in source.get("bosses", {}).items():
-                self.bosses.setdefault(key, Boss(key, b["name"], b["name_en"], b["weekly"], tuple(b["drops"])))
+                name = b["name_en"] if en else b["name"]
+                self.bosses.setdefault(key, Boss(key, name, b["name_en"], b["weekly"], tuple(b["drops"])))
 
         self.crafts: dict[int, Craft] = {}
         for source in (released, beta):
@@ -229,23 +279,27 @@ class GameData:
             known = {c.id for c in self.characters.values()}
             for c in source.get("characters", []):
                 if c["id"] not in known and c["key"] not in self.characters:
-                    self.characters[c["key"]] = _character(c)
+                    self.characters[c["key"]] = _character(c, en)
             known = {w.id for w in self.weapons.values()}
             for w in source.get("weapons", []):
                 if w["id"] not in known and w["key"] not in self.weapons:
-                    self.weapons[w["key"]] = _weapon(w)
+                    self.weapons[w["key"]] = _weapon(w, en)
 
     @classmethod
-    def load(cls, released_path: Path | None = None, beta_path: Path | None = None) -> "GameData":
-        released_path = released_path or data_file("released.json")
+    def load(cls, released_path: Path | None = None, beta_path: Path | None = None,
+             lang: str | None = None) -> "GameData":
+        """lang - язык названий, по умолчанию язык интерфейса."""
         beta_path = beta_path or data_file("beta.json")
-        released = json.loads(Path(released_path).read_text(encoding="utf-8"))
+        if released_path:
+            released = json.loads(Path(released_path).read_text(encoding="utf-8"))
+        else:
+            released = _load_released()
         beta = None
         try:
             beta = json.loads(Path(beta_path).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             pass
-        return cls(released, beta)
+        return cls(released, beta, lang)
 
     @property
     def beta_count(self) -> int:

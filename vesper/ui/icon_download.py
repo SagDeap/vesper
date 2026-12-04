@@ -9,6 +9,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QProgressBar, QVBoxLayout, QWidget
 
 from ..gamedata import GameData
+from ..i18n import tr
 from .icons import IconStore
 from .theme import GREEN, ORANGE, style_window
 from .widgets import button, label
@@ -30,7 +31,7 @@ class IconDownloadDialog(QDialog):
         super().__init__(parent)
         self.icons = icons
         self.auto_close = auto_close
-        self.setWindowTitle("Загрузка иконок")
+        self.setWindowTitle(tr("Загрузка иконок"))
         self.setMinimumWidth(480)
 
         names = all_icon_names(gd)
@@ -44,9 +45,9 @@ class IconDownloadDialog(QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(24, 22, 24, 20)
         lay.setSpacing(12)
-        lay.addWidget(label("Загрузка иконок", "h1"))
-        lay.addWidget(label("Скачаем иконки персонажей, оружия и материалов на диск, "
-                            "чтобы потом всё открывалось сразу и без интернета.", "muted", wrap=True))
+        lay.addWidget(label(tr("Загрузка иконок"), "h1"))
+        lay.addWidget(label(tr("Скачаем иконки персонажей, оружия и материалов на диск, "
+                               "чтобы потом всё открывалось сразу и без интернета."), "muted", wrap=True))
         self.bar = QProgressBar()
         self.bar.setRange(0, max(1, self.total))
         self.bar.setTextVisible(False)
@@ -55,7 +56,7 @@ class IconDownloadDialog(QDialog):
         lay.addWidget(self.status)
         foot = QHBoxLayout()
         foot.addStretch(1)
-        self.close_btn = button("Отмена")
+        self.close_btn = button(tr("Отмена"))
         self.close_btn.clicked.connect(self.reject)
         foot.addWidget(self.close_btn)
         lay.addLayout(foot)
@@ -83,9 +84,9 @@ class IconDownloadDialog(QDialog):
 
     def _update(self):
         self.bar.setValue(self.completed)
-        text = f"Скачано {self.completed} из {self.total}"
+        text = tr("Скачано {done} из {total}", done=self.completed, total=self.total)
         if self.failed:
-            text += f" · не удалось: {self.failed}"
+            text += tr(" · не удалось: {n}", n=self.failed)
         self.status.setText(text)
 
     def _finish(self):
@@ -93,13 +94,14 @@ class IconDownloadDialog(QDialog):
             return
         self.finished_all = True
         if self.failed:
-            self.status.setText(f"Готово: {self.completed - self.failed} из {self.total}. "
-                                f"{self.failed} не скачались, программа догрузит их позже, когда понадобятся.")
+            self.status.setText(tr("Готово: {done} из {total}. {failed} не скачались, программа догрузит их позже, "
+                                   "когда понадобятся.", done=self.completed - self.failed, total=self.total,
+                                   failed=self.failed))
             self.status.setStyleSheet(f"color: {ORANGE};")
         else:
-            self.status.setText(f"Готово, все {self.total} иконок скачаны.")
+            self.status.setText(tr("Готово, все {total} иконок скачаны.", total=self.total))
             self.status.setStyleSheet(f"color: {GREEN};")
-        self.close_btn.setText("Готово")
+        self.close_btn.setText(tr("Готово"))
         self.close_btn.setObjectName("primary")
         self.close_btn.style().unpolish(self.close_btn)
         self.close_btn.style().polish(self.close_btn)

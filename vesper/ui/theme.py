@@ -1,4 +1,4 @@
-"""Дизайн-токены, стили Qt, цвета редкости/стихий и форматирование чисел."""
+"""Дизайн-токены, стили Qt и цвета редкости/стихий. Форматирование чисел - в i18n."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ from pathlib import Path
 from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication, QWidget
 
-BG = "#0f1117"
+from ..i18n import NBSP, fmt_int, fmt_short  # noqa: F401 - числа пишутся по правилам языка
+
+BG ="#0f1117"
 SIDEBAR = "#0b0d12"
 SURFACE = "#161922"
 SURFACE_2 = "#1d2130"
@@ -204,19 +206,3 @@ def style_window(widget: QWidget) -> None:
         dwm.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(colorref), ctypes.sizeof(colorref))
     except Exception:
         pass
-
-
-NBSP = " "
-
-
-def fmt_int(n: int) -> str:
-    return f"{n:,}".replace(",", NBSP)
-
-
-def fmt_short(n: int) -> str:
-    """Компактная запись для маленьких плашек: 12 345, 420 тыс., 2,09 млн."""
-    if n >= 1_000_000:
-        return f"{n / 1_000_000:.2f}".rstrip("0").rstrip(".").replace(".", ",") + f"{NBSP}млн"
-    if n >= 100_000:
-        return f"{n // 1000}{NBSP}тыс."
-    return fmt_int(n)

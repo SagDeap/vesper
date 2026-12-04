@@ -6,6 +6,7 @@ from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QPlainTextEdit, QProgressBar, QVBoxLayout, QWidget
 
 from .. import updater
+from ..i18n import is_en, tr
 from .icons import svg_icon
 from .theme import GREEN, RED, style_window
 from .widgets import Toggle, button, label
@@ -34,23 +35,24 @@ class UpdateDialog(QDialog):
 
     def __init__(self, parent: QWidget | None = None, first_run: bool = False):
         super().__init__(parent)
-        self.setWindowTitle("Обновление базы")
+        self.setWindowTitle(tr("Обновление базы"))
         self.resize(620, 540)
         self._worker: UpdateWorker | None = None
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(24, 22, 24, 20)
         lay.setSpacing(12)
-        lay.addWidget(label("Обновление базы", "h1"))
+        lay.addWidget(label(tr("Обновление базы"), "h1"))
         intro = (
-            "Сначала нужно скачать игровые данные, это около 40 МБ.\n\n" if first_run else ""
-        ) + (
+            tr("Сначала нужно скачать игровые данные, это около 40 МБ.") + "\n\n" if first_run else ""
+        ) + tr(
             "Вышедшие персонажи и оружие берутся из genshin-db, оттуда же русские названия и рецепты алхимии. "
-            "Их качаем, только если вышла новая версия.\n\n"
+            "Их качаем, только если вышла новая версия."
+        ) + "\n\n" + tr(
             "Бета приходит с nanoka.cc: персонажи, оружие и материалы из утечек. Названия там пока на английском."
         )
         lay.addWidget(label(intro, "muted", wrap=True))
-        self.force = Toggle("Скачать genshin-db заново, даже если версия та же")
+        self.force = Toggle(tr("Скачать genshin-db заново, даже если версия та же"))
         lay.addWidget(self.force)
 
         self.bar = QProgressBar()
@@ -67,8 +69,8 @@ class UpdateDialog(QDialog):
 
         buttons = QHBoxLayout()
         buttons.addStretch(1)
-        self.close_btn = button("Закрыть")
-        self.start_btn = button("Обновить", "primary", svg_icon("refresh", "#ffffff"))
+        self.close_btn = button(tr("Закрыть"))
+        self.start_btn = button(tr("Обновить"), "primary", svg_icon("refresh", "#ffffff"))
         buttons.addWidget(self.close_btn)
         buttons.addWidget(self.start_btn)
         lay.addLayout(buttons)
@@ -110,16 +112,18 @@ class UpdateDialog(QDialog):
         self._finish()
         self.bar.setValue(1000)
         rel = result["released"]
-        text = f"Готово. Релиз: игра {rel.get('game_version', '?')} (genshin-db {rel.get('genshin_db', '?')})."
+        text = tr("Готово. Релиз: игра {game} (genshin-db {db}).", game=rel.get("game_version", "?"),
+                  db=rel.get("genshin_db", "?"))
         if beta := result.get("beta"):
-            names = ", ".join(beta["characters"] + beta["weapons"]) or "нет новых"
-            text += f"\nБета {beta['version']}: {names}."
+            suffix = "_en" if is_en() else ""
+            names = ", ".join(beta["characters" + suffix] + beta["weapons" + suffix]) or tr("нет новых")
+            text += "\n" + tr("Бета {version}: {names}.", version=beta["version"], names=names)
         elif result.get("beta_error"):
-            text += f"\nБету загрузить не удалось: {result['beta_error']}"
+            text += "\n" + tr("Бету загрузить не удалось: {error}", error=result["beta_error"])
         self.status.setText(text)
         self.status.setStyleSheet(f"color: {GREEN};")
         self.start_btn.setVisible(False)
-        self.close_btn.setText("Готово")
+        self.close_btn.setText(tr("Готово"))
         self.close_btn.setObjectName("primary")
         self.close_btn.style().unpolish(self.close_btn)
         self.close_btn.style().polish(self.close_btn)
@@ -129,7 +133,7 @@ class UpdateDialog(QDialog):
 
     def _on_failed(self, error: str):
         self._finish()
-        self.status.setText(f"Не получилось: {error}\nПроверьте интернет и попробуйте ещё раз.")
+        self.status.setText(tr("Не получилось: {error}\nПроверьте интернет и попробуйте ещё раз.", error=error))
         self.status.setStyleSheet(f"color: {RED};")
 
     def reject(self):

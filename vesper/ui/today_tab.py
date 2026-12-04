@@ -9,6 +9,7 @@ from .. import farming
 from ..allocate import AllocationResult
 from ..farming import BOSS, REVELATION, TALENT, WEALTH, WEAPON, WEEKLY, FarmTask, ResinPlan
 from ..gamedata import MORA, GameData
+from ..i18n import N_, plural, tr
 from ..storage import UserState
 from .common import entry_object, material_tooltip
 from .icons import IconStore
@@ -17,41 +18,41 @@ from .theme import ACCENT, RED, TEXT, fmt_int, fmt_short
 from .widgets import ElidedLabel, FlowLayout, IconLabel, MaterialChip, Segmented, SpinBox, card, clear_layout, label
 
 KIND_TITLES = {
-    TALENT: "Книги талантов",
-    WEAPON: "Материалы оружия",
-    BOSS: "Боссы",
-    WEEKLY: "Еженедельные боссы",
-    WEALTH: "Цветы богатства",
-    REVELATION: "Цветы откровения",
+    TALENT: N_("Книги талантов"),
+    WEAPON: N_("Материалы оружия"),
+    BOSS: N_("Боссы"),
+    WEEKLY: N_("Еженедельные боссы"),
+    WEALTH: N_("Цветы богатства"),
+    REVELATION: N_("Цветы откровения"),
 }
 KIND_ICONS = {TALENT: 104303, WEAPON: 114004, BOSS: 113001, WEEKLY: 113003, WEALTH: MORA, REVELATION: 104003}
 
 
 def runs_text(n: int, kind: str = TALENT) -> str:
     if kind == WEEKLY:
-        return f"{fmt_int(n)} {plural(n, 'раз', 'раза', 'раз')}"
-    return f"{fmt_int(n)} {plural(n, 'забег', 'забега', 'забегов')}"
+        return plural(n, "{n} раз|{n} раза|{n} раз")
+    return plural(n, "{n} забег|{n} забега|{n} забегов")
 
 
 def passes_text(n: int) -> str:
-    return f"{fmt_int(n)} {plural(n, 'проход', 'прохода', 'проходов')}"
+    return plural(n, "{n} проход|{n} прохода|{n} проходов")
+
+
+def days_text(n: int) -> str:
+    return plural(n, "{n} день|{n} дня|{n} дней")
+
+
+def resin_text(n: int) -> str:
+    return tr("{n} смолы", n=fmt_int(n))
 
 
 def passes_tip(task: FarmTask) -> str:
     """Сколько проходов при разных способах: награда стоит 20 смолы при любом."""
     double = -(-task.runs // 2)
-    return (f"{fmt_int(task.runs)} {plural(task.runs, 'награда', 'награды', 'наград')} по 20 смолы.\n"
-            f"Густой смолой (3 награды за проход) - ≈ {fmt_int(task.condensed_passes)}, "
-            f"за 40 смолы (2 награды) - ≈ {fmt_int(double)}.\n"
-            "Проходов меньше, а смолы уходит столько же.")
-
-
-def plural(n: int, one: str, few: str, many: str) -> str:
-    if n % 10 == 1 and n % 100 != 11:
-        return one
-    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
-        return few
-    return many
+    return (plural(task.runs, "{n} награда по 20 смолы.|{n} награды по 20 смолы.|{n} наград по 20 смолы.") + "\n"
+            + tr("Густой смолой (3 награды за проход) - ≈ {condensed}, за 40 смолы (2 награды) - ≈ {double}.",
+                 condensed=fmt_int(task.condensed_passes), double=fmt_int(double)) + "\n"
+            + tr("Проходов меньше, а смолы уходит столько же."))
 
 
 class TodayTab(QWidget):
@@ -72,21 +73,21 @@ class TodayTab(QWidget):
         head.setSpacing(12)
         texts = QVBoxLayout()
         texts.setSpacing(2)
-        texts.addWidget(label("Что фармить сегодня", "h1"))
+        texts.addWidget(label(tr("Что фармить сегодня"), "h1"))
         self.subtitle = label("", "muted")
         texts.addWidget(self.subtitle)
         head.addLayout(texts, 1)
-        head.addWidget(label("Сервер", "muted"))
+        head.addWidget(label(tr("Сервер"), "muted"))
         self.server = QComboBox()
         for key, (name, _) in farming.SERVERS.items():
-            self.server.addItem(name, key)
+            self.server.addItem(tr(name), key)
         self.server.setCurrentIndex(max(0, self.server.findData(state.server)))
-        self.server.setToolTip("От сервера зависит, когда начинается новый день: в 04:00 по времени сервера")
+        self.server.setToolTip(tr("От сервера зависит, когда начинается новый день: в 04:00 по времени сервера"))
         self.server.currentIndexChanged.connect(self._on_server)
         head.addWidget(self.server)
         lay.addLayout(head)
 
-        self.days = Segmented(list(farming.WEEKDAYS_SHORT), self._day)
+        self.days = Segmented([tr(d) for d in farming.WEEKDAYS_SHORT], self._day)
         self.days.changed.connect(self._on_day)
         lay.addWidget(self.days)
 
@@ -97,7 +98,7 @@ class TodayTab(QWidget):
         split.addWidget(left_scroll)
 
         side, side_lay = card(16, 10)
-        side_lay.addWidget(label("Смола на весь план", "h2"))
+        side_lay.addWidget(label(tr("Смола на весь план"), "h2"))
         resin_scroll, resin_lay = scroll_host(8)
         inputs = QGridLayout()
         inputs.setHorizontalSpacing(10)
@@ -105,14 +106,14 @@ class TodayTab(QWidget):
         inputs.setColumnStretch(0, 1)
         self.resin_inputs = {}
         for row, (attr, text, hi, tip) in enumerate((
-            ("resin_per_day", "Смолы в день", 2000,
-             "Сколько смолы вы тратите за день. Сама она восстанавливается на 180 в сутки,\n"
-             "остальное - хрупкая смола, покупка за камни истока и награды"),
-            ("resin_now", "Оригинальной сейчас", 2000, "Сколько оригинальной смолы у вас прямо сейчас"),
-            ("condensed_resin", "Густой, шт.", farming.CONDENSED_MAX,
-             "Уже сделанная густая смола: по 60, тратится только на подземелья и цветы,\n"
-             "за проход берёт 3 награды. На боссов её потратить нельзя"),
-            ("fragile_resin", "Хрупкой и мимолётной, шт.", 999, "Каждая восстанавливает 60 оригинальной смолы"),
+            ("resin_per_day", tr("Смолы в день"), 2000,
+             tr("Сколько смолы вы тратите за день. Сама она восстанавливается на 180 в сутки,\n"
+                "остальное - хрупкая смола, покупка за камни истока и награды")),
+            ("resin_now", tr("Оригинальной сейчас"), 2000, tr("Сколько оригинальной смолы у вас прямо сейчас")),
+            ("condensed_resin", tr("Густой, шт."), farming.CONDENSED_MAX,
+             tr("Уже сделанная густая смола: по 60, тратится только на подземелья и цветы,\n"
+                "за проход берёт 3 награды. На боссов её потратить нельзя")),
+            ("fragile_resin", tr("Хрупкой и мимолётной, шт."), 999, tr("Каждая восстанавливает 60 оригинальной смолы")),
         )):
             spin = SpinBox(20 if attr == "resin_per_day" else 0, hi)
             spin.setSingleStep(10 if hi >= 1000 else 1)
@@ -144,12 +145,13 @@ class TodayTab(QWidget):
     # --- день и сервер
 
     def _update_subtitle(self):
-        name = farming.WEEKDAYS[self._day].capitalize()
-        when = " (сегодня)" if self._day == self._today else ""
-        server = farming.SERVERS.get(self.state.server, farming.SERVERS[farming.DEFAULT_SERVER])[0]
-        self.subtitle.setText(f"{name}{when} · сервер {server}: что открыто и чего не хватает по плану")
+        name = tr(farming.WEEKDAYS[self._day]).capitalize()
+        when = tr(" (сегодня)") if self._day == self._today else ""
+        server = tr(farming.SERVERS.get(self.state.server, farming.SERVERS[farming.DEFAULT_SERVER])[0])
+        self.subtitle.setText(tr("{day}{today} · сервер {server}: что открыто и чего не хватает по плану",
+                                 day=name, today=when, server=server))
         for i in range(7):
-            self.days.group.button(i).setToolTip("Сегодня" if i == self._today else farming.WEEKDAYS[i].capitalize())
+            self.days.group.button(i).setToolTip(tr("Сегодня") if i == self._today else tr(farming.WEEKDAYS[i]).capitalize())
 
     def _select_day(self, day: int):
         self._day = day
@@ -249,9 +251,9 @@ class TodayTab(QWidget):
         n.setStyleSheet(f"color: {ACCENT}; font-weight: 700; font-size: 11pt;")
         n.setAlignment(Qt.AlignmentFlag.AlignRight)
         runs.addWidget(n)
-        resin = f"{fmt_int(task.resin)} смолы"
+        resin = resin_text(task.resin)
         if task.condensed_passes and task.runs > 1:
-            resin += f" · густой ≈ {passes_text(task.condensed_passes)}"
+            resin += tr(" · густой ≈ {passes}", passes=passes_text(task.condensed_passes))
             n.setToolTip(passes_tip(task))
         r = label(resin, "faint")
         r.setAlignment(Qt.AlignmentFlag.AlignRight)
@@ -264,10 +266,10 @@ class TodayTab(QWidget):
         for mid in sorted(task.missing, key=lambda m: self.gd.material(m).sort_key):
             m = self.gd.material(mid)
             flow.addWidget(MaterialChip(self.icons, m.icon, m.rarity, fmt_short(task.missing[mid]),
-                                        material_tooltip(self.gd, mid), "не хватает", RED))
+                                        material_tooltip(self.gd, mid), tr("не хватает"), RED))
         v.addWidget(chips)
         if names := self._names(task.uids):
-            v.addWidget(ElidedLabel(f"Для: {names}", "faint"))
+            v.addWidget(ElidedLabel(tr("Для: {names}", names=names), "faint"))
         row.setToolTip(f"{title}\n{subtitle}")
         return row
 
@@ -275,7 +277,7 @@ class TodayTab(QWidget):
         top = self.gd.material(self.gd.family(task.family)[-1])
         domain = self.gd.domains.get(task.key)
         if domain is None:
-            return top.name, f"{KIND_TITLES[task.kind]} · {top.weekdays}"
+            return top.name, f"{tr(KIND_TITLES[task.kind])} · {top.weekdays}"
         where = ", ".join(x for x in (domain.place, domain.region) if x)
         return domain.name, f"{top.name} · {where}"
 
@@ -286,41 +288,41 @@ class TodayTab(QWidget):
             self.left.addStretch(1)
             return
         if not self._result.entries:
-            self._empty("Нет целей в расчёте", "Добавьте персонажей или оружие на экране «План».")
+            self._empty(tr("Нет целей в расчёте"), tr("Добавьте персонажей или оружие на экране «План»."))
             self.left.addStretch(1)
             return
 
         today = plan.domains_on(self._day)
-        self._section("Подземелья", "в воскресенье открыты все" if self._day != 6 else "сегодня открыты все")
+        self._section(tr("Подземелья"), tr("в воскресенье открыты все") if self._day != 6 else tr("сегодня открыты все"))
         if today:
             for task in today:
                 title, subtitle = self._domain_texts(task)
                 self.left.addWidget(self._task_card(task, title, subtitle, self.gd.family(task.family)[-1]))
         else:
-            self._empty("В этот день из подземелий ничего не нужно",
-                        "Книги и материалы оружия, которых не хватает, падают в другие дни - они ниже."
-                        if plan.of(TALENT) or plan.of(WEAPON) else "Книг и материалов оружия на план хватает.")
+            self._empty(tr("В этот день из подземелий ничего не нужно"),
+                        tr("Книги и материалы оружия, которых не хватает, падают в другие дни - они ниже.")
+                        if plan.of(TALENT) or plan.of(WEAPON) else tr("Книг и материалов оружия на план хватает."))
 
         weekly = plan.of(WEEKLY)
-        self._section("Еженедельные боссы", "каждого - раз в неделю, три первых - за 30 смолы")
+        self._section(tr("Еженедельные боссы"), tr("каждого - раз в неделю, три первых - за 30 смолы"))
         if weekly:
             for task in weekly:
                 boss = self.gd.bosses.get(task.key)
                 first = min(task.missing, key=lambda m: self.gd.material(m).sort_key)
-                title = boss.name if boss else "Еженедельный босс из беты"
+                title = boss.name if boss else tr("Еженедельный босс из беты")
                 if boss is None:
-                    subtitle = "Какой босс - станет известно ближе к выходу"
+                    subtitle = tr("Какой босс - станет известно ближе к выходу")
                 elif self.state.allow_craft:
-                    subtitle = "Выпадает случайный из трёх материалов, лишнее меняется Сном мечты"
+                    subtitle = tr("Выпадает случайный из трёх материалов, лишнее меняется Сном мечты")
                 else:
-                    subtitle = "Выпадает случайный из трёх материалов"
+                    subtitle = tr("Выпадает случайный из трёх материалов")
                 self.left.addWidget(self._task_card(task, title, subtitle, first))
         else:
-            self._empty("Материалов еженедельных боссов хватает", "")
+            self._empty(tr("Материалов еженедельных боссов хватает"), "")
 
         later = [t for t in plan.of(TALENT) + plan.of(WEAPON) if t not in today]
         if later:
-            self._section("В другие дни")
+            self._section(tr("В другие дни"))
             for task in later:
                 self.left.addWidget(self._later_row(task))
         self.left.addStretch(1)
@@ -355,9 +357,10 @@ class TodayTab(QWidget):
         n = label(f"≈ {runs_text(task.runs)}")
         n.setStyleSheet("font-weight: 600;")
         h.addWidget(n)
-        tip = "\n".join(f"{self.gd.material(m).name}: не хватает {fmt_int(c)}" for m, c in task.missing.items())
+        tip = "\n".join(tr("{name}: не хватает {n}", name=self.gd.material(m).name, n=fmt_int(c))
+                        for m, c in task.missing.items())
         if names := self._names(task.uids):
-            tip += f"\n\nДля: {names}"
+            tip += "\n\n" + tr("Для: {names}", names=names)
         row.setToolTip(tip)
         return row
 
@@ -369,30 +372,31 @@ class TodayTab(QWidget):
         plan = self._plan
         if plan is None or not plan.tasks:
             done = plan is not None and bool(self._result and self._result.entries)
-            lay.addWidget(label("Смола не нужна" if done else "-", "metricValue"))
+            lay.addWidget(label(tr("Смола не нужна") if done else "-", "metricValue"))
             if done:
-                lay.addWidget(label("Всё, что добывается смолой, на план уже есть.", "muted", wrap=True))
+                lay.addWidget(label(tr("Всё, что добывается смолой, на план уже есть."), "muted", wrap=True))
             lay.addStretch(1)
             return
 
-        weeks = f"{fmt_int(plan.weeks)} {plural(plan.weeks, 'неделя', 'недели', 'недель')}"
+        weeks = plural(plan.weeks, "{n} неделя|{n} недели|{n} недель")
         if plan.days:
-            lay.addWidget(label(f"≈ {fmt_int(plan.days)} {plural(plan.days, 'день', 'дня', 'дней')}", "metricValue"))
-            caption = f"{fmt_int(plan.days_resin)} смолы при {fmt_int(plan.resin_per_day)} в день"
+            lay.addWidget(label(f"≈ {days_text(plan.days)}", "metricValue"))
+            caption = tr("{resin} смолы при {per_day} в день", resin=fmt_int(plan.days_resin),
+                         per_day=fmt_int(plan.resin_per_day))
             if plan.stock:
-                caption += f", из них {fmt_int(plan.stock)} из запаса"
+                caption += tr(", из них {n} из запаса", n=fmt_int(plan.stock))
             lay.addWidget(label(caption, "muted", wrap=True))
             plain = -(-max(0, plan.days_resin - plan.stock) // plan.resin_per_day)
             if plan.days > plain:
-                lay.addWidget(label(f"Дольше, чем {fmt_int(plain)} {plural(plain, 'день', 'дня', 'дней')}: нужные "
-                                    "подземелья открыты не каждый день.", "faint", wrap=True))
+                lay.addWidget(label(tr("Дольше, чем {days}: нужные подземелья открыты не каждый день.",
+                                       days=days_text(plain)), "faint", wrap=True))
             if plan.total_days > plan.days:
-                lay.addWidget(label(f"Еженедельные боссы займут не меньше: {weeks}. Каждого можно бить раз в неделю.",
-                                    "faint", wrap=True))
+                lay.addWidget(label(tr("Еженедельные боссы займут не меньше: {weeks}. Каждого можно бить раз в неделю.",
+                                       weeks=weeks), "faint", wrap=True))
         else:
             lay.addWidget(label(f"≈ {weeks}", "metricValue"))
-            lay.addWidget(label(f"Только еженедельные боссы: {fmt_int(plan.resin)} смолы, каждого - раз в неделю.",
-                                "muted", wrap=True))
+            lay.addWidget(label(tr("Только еженедельные боссы: {resin} смолы, каждого - раз в неделю.",
+                                   resin=fmt_int(plan.resin)), "muted", wrap=True))
         lay.addSpacing(6)
 
         for kind in (TALENT, WEAPON, BOSS, WEEKLY, WEALTH, REVELATION):
@@ -402,43 +406,44 @@ class TodayTab(QWidget):
             runs = plan.runs(kind)
             tip = ""
             if kind == WEALTH:
-                sub = f"{fmt_int(tasks[0].amount)} моры"
-                tip = f"Не хватает моры: {fmt_int(self._result.missing.get(MORA, 0))}"
+                sub = tr("{n} моры", n=fmt_int(tasks[0].amount))
+                tip = tr("Не хватает моры: {n}", n=fmt_int(self._result.missing.get(MORA, 0)))
                 if plan.craft_mora:
-                    tip += f"\nНа алхимию из того, что нафармите: {fmt_int(plan.craft_mora)}"
+                    tip += "\n" + tr("На алхимию из того, что нафармите: {n}", n=fmt_int(plan.craft_mora))
                 if plan.run_mora:
-                    tip += f"\nВыпадет в подземельях и с боссов: −{fmt_int(plan.run_mora)}"
+                    tip += "\n" + tr("Выпадет в подземельях и с боссов: −{n}", n=fmt_int(plan.run_mora))
             elif kind == REVELATION:
-                sub = f"{fmt_int(tasks[0].amount)} опыта персонажа"
+                sub = tr("{n} опыта персонажа", n=fmt_int(tasks[0].amount))
             elif kind == WEEKLY:
-                sub = f"{len(tasks)} {plural(len(tasks), 'босс', 'босса', 'боссов')}, раз в неделю"
+                sub = plural(len(tasks), "{n} босс, раз в неделю|{n} босса, раз в неделю|{n} боссов, раз в неделю")
             elif kind == BOSS:
-                sub = f"{len(tasks)} {plural(len(tasks), 'босс', 'босса', 'боссов')}"
+                sub = plural(len(tasks), "{n} босс|{n} босса|{n} боссов")
             else:
-                sub = f"{len(tasks)} {plural(len(tasks), 'подземелье', 'подземелья', 'подземелий')}"
-            row = self._resin_row(KIND_ICONS[kind], KIND_TITLES[kind], sub, runs_text(runs, kind),
-                                  f"{fmt_int(plan.resin_of(kind))} смолы")
+                sub = plural(len(tasks), "{n} подземелье|{n} подземелья|{n} подземелий")
+            title = tr(KIND_TITLES[kind])
+            row = self._resin_row(KIND_ICONS[kind], title, sub, runs_text(runs, kind), resin_text(plan.resin_of(kind)))
             passes = sum(t.condensed_passes for t in tasks)
             if passes:
-                tip = (tip + "\n\n" if tip else "") + (
-                    f"Густой смолой - ≈ {passes_text(passes)} вместо {runs_text(runs)}: "
-                    "3 награды за проход, смолы столько же.")
-            row.setToolTip(tip or f"{KIND_TITLES[kind]}: {sub}")
+                tip = (tip + "\n\n" if tip else "") + tr(
+                    "Густой смолой - ≈ {passes} вместо {runs}: 3 награды за проход, смолы столько же.",
+                    passes=passes_text(passes), runs=runs_text(runs))
+            row.setToolTip(tip or f"{title}: {sub}")
             lay.addWidget(row)
 
         notes = []
         if plan.skipped:
-            n = len(plan.skipped)
-            notes.append(f"Смолой не добыть {n} {plural(n, 'материал', 'материала', 'материалов')}: враги, диковинки, "
-                         "камни возвышения. Список - в «Распределение» → «Фарм».")
+            notes.append(tr("Смолой не добыть {materials}: враги, диковинки, камни возвышения. "
+                            "Список - в «Распределение» → «Фарм».",
+                            materials=plural(len(plan.skipped), "{n} материал|{n} материала|{n} материалов")))
         if plan.skipped_exp:
-            notes.append("Опыт оружия (руда усиления) за смолу не падает.")
-        notes.append("Забег - одна награда за 20 смолы. Густой смолой за проход берётся 3 награды, за 40 смолы - 2: "
-                     "проходов меньше, а смолы столько же. Густую нельзя тратить на боссов, зато в неё можно "
-                     "отложить смолу до дня, когда откроется нужное подземелье.")
-        notes.append("Оценка по средним выпадениям на 8 уровне мира, подземелья IV ступени"
-                     + (", с алхимией 3 → 1 и Сном мечты." if self.state.allow_craft else ", без алхимии.")
-                     + " Мора, которая выпадет попутно, вычтена.")
+            notes.append(tr("Опыт оружия (руда усиления) за смолу не падает."))
+        notes.append(tr("Забег - одна награда за 20 смолы. Густой смолой за проход берётся 3 награды, за 40 смолы - 2: "
+                        "проходов меньше, а смолы столько же. Густую нельзя тратить на боссов, зато в неё можно "
+                        "отложить смолу до дня, когда откроется нужное подземелье."))
+        notes.append((tr("Оценка по средним выпадениям на 8 уровне мира, подземелья IV ступени, с алхимией 3 → 1 "
+                         "и Сном мечты.") if self.state.allow_craft else
+                      tr("Оценка по средним выпадениям на 8 уровне мира, подземелья IV ступени, без алхимии."))
+                     + " " + tr("Мора, которая выпадет попутно, вычтена."))
         lay.addSpacing(4)
         for text in notes:
             lay.addWidget(label(text, "faint", wrap=True))

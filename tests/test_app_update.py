@@ -49,6 +49,13 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(rel.assets[PORTABLE].sha256, "")
         self.assertEqual(len(rel.assets), 2)
 
+    def test_notes_by_language(self):
+        rel = app_update.parse_release(release_json(body="## Что нового\n\n- Сегодня\n<!-- en -->\n## What's new\n\n- Today"))
+        self.assertEqual(rel.notes_for("ru"), "## Что нового\n\n- Сегодня")
+        self.assertEqual(rel.notes_for("en"), "## What's new\n\n- Today")
+        # без английской части показываем то, что есть
+        self.assertEqual(app_update.parse_release(release_json()).notes_for("en"), "Что нового")
+
     def test_skip_drafts_and_prereleases(self):
         self.assertIsNone(app_update.parse_release(release_json(draft=True)))
         self.assertIsNone(app_update.parse_release(release_json(prerelease=True)))
