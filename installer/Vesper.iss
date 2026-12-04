@@ -5,7 +5,7 @@
 ; Выбранный язык уходит в Vesper (--language=ru|en) и становится языком программы при первом запуске.
 
 #ifndef AppVersion
-  #define AppVersion "1.1.0"
+  #define AppVersion "1.2.0"
 #endif
 #define AppName "Vesper"
 #define AppExe "Vesper.exe"
