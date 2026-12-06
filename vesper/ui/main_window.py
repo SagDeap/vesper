@@ -37,12 +37,14 @@ from .language import apply_language
 from .onboarding import ADD, IMPORT, OnboardingDialog
 from .plan_tab import PlanTab
 from .result_tab import ResultTab
+from .timeline_tab import TimelineTab, stop_workers
 from .today_tab import TodayTab
 from .theme import ACCENT, FAINT, GREEN, MUTED, TEXT, style_window
 from .update_dialog import UpdateDialog
 from .widgets import Toggle, button, label
 
-NAV = ((N_("План"), "plan"), (N_("Склад"), "box"), (N_("Распределение"), "pie"), (N_("Сегодня"), "calendar"))
+NAV = ((N_("План"), "plan"), (N_("Склад"), "box"), (N_("Распределение"), "pie"), (N_("Сегодня"), "calendar"),
+       (N_("События"), "megaphone"))
 
 
 class BetaWorker(QThread):
@@ -220,11 +222,13 @@ class MainWindow(QMainWindow):
         self.inventory = InventoryTab(self.gd, self.state, self.icons)
         self.result = ResultTab(self.gd, self.state, self.icons)
         self.today = TodayTab(self.gd, self.state, self.icons)
-        for page in (self.plan, self.inventory, self.result, self.today):
+        self.timeline = TimelineTab(self.gd, self.state, self.icons)
+        for page in (self.plan, self.inventory, self.result, self.today, self.timeline):
             self.stack.addWidget(page)
         self.plan.changed.connect(self._on_changed)
         self.inventory.changed.connect(self._on_changed)
         self.today.changed.connect(self._on_changed)
+        self.timeline.changed.connect(self._on_changed)
         self.inventory.import_requested.connect(self.open_import)
         self._go(max(current, 0))
         self._update_version_label()
@@ -421,6 +425,7 @@ class MainWindow(QMainWindow):
         self.save()
         if self._beta_worker and self._beta_worker.isRunning():
             self._beta_worker.wait(5000)
+        stop_workers()
         super().closeEvent(event)
 
     def _export(self):

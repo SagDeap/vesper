@@ -1,0 +1,27 @@
+{
+  "retcode": 0,
+  "message": "OK",
+  "data": {
+    "total": 7,
+    "list": [
+      {"ann_id": 501, "title": "Подробности обновления версии 9.1 «Тихая гавань»", "subtitle": "", "banner": "",
+       "lang": "ru-ru",
+       "content": "<p>〓 Время обновления 〓</p><p>&lt;t class=\"t_gl\" contenteditable=\"false\"&gt;2027/05/26 06:00&lt;/t&gt; (UTC+8)</p><p>Компенсация до &lt;t class=\"t_gl\" contenteditable=\"false\"&gt;2027/05/29 06:00&lt;/t&gt;</p>"},
+      {"ann_id": 503, "title": "Подробности обновления версии 9.2 «Ветер перемен»", "subtitle": "", "banner": "",
+       "lang": "ru-ru",
+       "content": "<p>〓 Время обновления 〓</p><p>&lt;t class=\"t_gl\" contenteditable=\"false\"&gt;2027/07/07 06:00&lt;/t&gt;</p>"},
+      {"ann_id": 601, "title": "", "subtitle": "", "banner": "", "lang": "ru-ru",
+       "content": "<p>〓 Время Молитвы 〓</p><p>&lt;t class=\"t_lc\" contenteditable=\"false\"&gt;<span style=\"color:#f49f1a\">2027/06/15 18:00</span>&lt;/t&gt; - &lt;t class=\"t_lc\" contenteditable=\"false\"&gt;2027/07/06 14:59&lt;/t&gt;</p><p>«Лунная дева» Тестия (Гидро)</p>"},
+      {"ann_id": 602, "title": "", "subtitle": "", "banner": "", "lang": "ru-ru",
+       "content": "<p>&lt;t class=\"t_lc\" contenteditable=\"false\"&gt;2027/06/15 18:00&lt;/t&gt; - &lt;t class=\"t_lc\" contenteditable=\"false\"&gt;2027/07/06 14:59&lt;/t&gt;</p>"},
+      {"ann_id": 603, "title": "", "subtitle": "", "banner": "", "lang": "ru-ru",
+       "content": "<p style=\"text-align: center;\"><img src=\"https://sdk.example/ann/603_inner.jpg\" style=\"width: 100%;\"></p><p><span style=\"color:#ff0000; font-size: 20px;\">〓 Время события 〓</span></p><p>&lt;t class=\"t_lc\" contenteditable=\"false\"&gt;2027/06/28 04:00&lt;/t&gt; - &lt;t class=\"t_lc\" contenteditable=\"false\"&gt;2027/07/05 03:59&lt;/t&gt;</p><p>Подробности <a href=\"javascript:miHoYoGameJSSDK.openInBrowser('https://act.example/fair?lang=ru');\" style=\"color:#00f\">на странице события</a>.</p>"},
+      {"ann_id": 604, "title": "", "subtitle": "", "banner": "", "lang": "ru-ru",
+       "content": "<p>〓 Время получения наград 〓</p><p>После обновления до версии 9.1 - &lt;t class=\"t_lc\" contenteditable=\"false\"&gt;2027/07/06 14:59&lt;/t&gt;</p>"},
+      {"ann_id": 605, "title": "", "subtitle": "", "banner": "", "lang": "ru-ru",
+       "content": "<p>Пригласите друга.</p>"}
+    ],
+    "pic_list": [],
+    "pic_total": 0
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "retcode": 0,
+  "message": "OK",
+  "data": {
+    "list": [
+      {
+        "post": {"post_id": "7001", "subject": "Технические работы в связи с выходом версии 9.1",
+                 "created_at": 1810292400, "desc": "〓 Время работ 〓\nРаботы <b>начнутся</b> в 06:00", "cover": "https://upload.example/7001.jpg",
+                 "multi_language_info": null},
+        "cover_list": [],
+        "image_list": []
+      }
+    ],
+    "last_id": "1",
+    "is_last": true
+  }
+}

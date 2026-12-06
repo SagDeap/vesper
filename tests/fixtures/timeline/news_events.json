@@ -1,0 +1,22 @@
+{
+  "retcode": 0,
+  "message": "OK",
+  "data": {
+    "list": [
+      {
+        "post": {"post_id": "8501", "subject": "Обсуждение версии 9.1: подарки за отзывы", "created_at": 1814090400,
+                 "desc": "", "cover": "", "multi_language_info": null},
+        "cover_list": [{"url": "https://upload.example/8501.jpg"}],
+        "image_list": []
+      },
+      {
+        "post": {"post_id": "9003", "subject": "Демонстрация персонажа: Тестия", "created_at": 1814261400,
+                 "desc": "Тот же пост, что и в ленте информации", "cover": "", "multi_language_info": null},
+        "cover_list": [],
+        "image_list": []
+      }
+    ],
+    "last_id": "2",
+    "is_last": true
+  }
+}
