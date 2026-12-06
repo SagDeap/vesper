@@ -97,6 +97,21 @@ class CaptureRunTest(unittest.TestCase):
         self.assertEqual(wait_exit(run), capture.CANCELLED)
         self.assertIsNone(capture.explain(capture.CANCELLED, run))
 
+    def test_watch_gives_several_results_until_stop(self):
+        run = self.make_run("watch", watch=True)
+        run.start()
+        deadline = time.monotonic() + 15
+        while sum(e["event"] == "done" for e in run.events) < 2:
+            self.assertLess(time.monotonic(), deadline, "второго результата нет")
+            self.assertIsNone(run.exit_code(), "в режиме наблюдения помощник не выходит сам")
+            run.poll()
+            time.sleep(0.05)
+        self.assertEqual([e["n"] for e in run.events if e["event"] == "done"], [1, 2])
+        self.assertEqual(parse_good(GD, run.result()).characters["ganyu"].level, 90)
+        self.assertIsNone(run.exit_code())
+        run.stop()
+        self.assertEqual(wait_exit(run), capture.CANCELLED)
+
     def test_partial_line_waits_for_newline(self):
         run = self.make_run("crash")
         run.start()
@@ -112,7 +127,11 @@ class CaptureRunTest(unittest.TestCase):
         self.assertEqual(args[args.index("--parent-pid") + 1], str(os.getpid()))
         plain = capture.CaptureRun(FAKE, disable_rsc=False)
         self.assertNotIn("--disable-rsc", plain.args())
-        for r in (run, plain):
+        self.assertNotIn("--watch", plain.args())
+        watch = capture.CaptureRun(FAKE, watch=True)
+        self.assertIn("--watch", watch.args())
+        self.assertNotIn("--timeout", watch.args())  # наблюдение без таймаута
+        for r in (run, plain, watch):
             r.cleanup()
             self.assertFalse(r.dir.exists())
 

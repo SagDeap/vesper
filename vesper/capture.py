@@ -148,12 +148,14 @@ def make_workdir() -> Path:
 
 
 class CaptureRun:
-    """Один запуск помощника: папка с файлами, процесс и чтение событий по мере появления."""
+    """Один запуск помощника: папка с файлами, процесс и чтение событий по мере появления.
+    С watch=True помощник не выходит после результата, а пишет новый после каждого входа в мир."""
 
     def __init__(self, helper: Path, timeout: int = 900, disable_rsc: bool = True,
-                 launcher: Launcher | None = None, workdir: Path | None = None):
+                 launcher: Launcher | None = None, workdir: Path | None = None, watch: bool = False):
         self.helper = helper
         self.timeout = timeout
+        self.watch = watch
         self.disable_rsc = disable_rsc
         self.launcher = launcher or launch_elevated
         self.dir = workdir or make_workdir()
@@ -169,7 +171,8 @@ class CaptureRun:
 
     def args(self) -> list[str]:
         args = ["--out", str(self.result_path), "--status", str(self.status_path), "--log", str(self.log_path),
-                "--stop-file", str(self.stop_path), "--parent-pid", str(os.getpid()), "--timeout", str(self.timeout)]
+                "--stop-file", str(self.stop_path), "--parent-pid", str(os.getpid())]
+        args += ["--watch"] if self.watch else ["--timeout", str(self.timeout)]
         if self.disable_rsc:
             args.append("--disable-rsc")
         return args

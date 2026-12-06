@@ -524,6 +524,48 @@ EN_TEXTS: dict[str, str] = {
     "Осмотреться самому": "Look around on my own",
     "Это окно можно открыть снова: «Ещё» → «Как пользоваться».": "You can open this window again: More → How to use.",
 
+    # --- автоимпорт (auto_import, ui/auto_import, main_window, import_dialog)
+    "Автоимпорт из игры": "Auto-import from game",
+    "Пока Vesper открыт, склад, уровни и таланты сами обновляются при каждом входе в мир, "
+    "как после ручного импорта. Помощнику захвата нужны права администратора: Windows спросит "
+    "их при запуске Vesper.":
+        "While Vesper is open, your inventory, levels and talents update on their own every time you enter "
+        "the world, just like after a manual import. The capture helper needs administrator rights: Windows "
+        "will ask for them when Vesper starts.",
+    "Помощник захвата не найден. Он входит в сборку Vesper для Windows.":
+        "The capture helper wasn't found. It comes with the Windows build of Vesper.",
+    "запускаю захват…": "starting the capture…",
+    "запрашиваю права…": "requesting admin rights…",
+    "ждёт входа в мир": "waiting for login",
+    "читаю данные…": "reading the data…",
+    "обновлено в {time}": "updated at {time}",
+    "запустить снова": "start again",
+    "перезайдите в мир": "log in to the world again",
+    "Игра уже была в мире, когда Vesper начал слушать, и ключи шифрования проскочили мимо. "
+    "Выйдите через меню Паймон на экран входа и зайдите снова, данные подтянутся сами.":
+        "The game was already in the world when Vesper started listening, so the encryption keys slipped past. "
+        "Return to the login screen through the Paimon Menu and log in again, the data will come in on its own.",
+    "данные не прочитались": "couldn't read the data",
+    "Вход в игру видно, а склад прочитать не вышло. Скорее всего, игра обновилась и помощнику "
+    "нужно обновление. Vesper попробует снова при следующем входе.":
+        "The login is visible, but the inventory couldn't be read. Most likely the game was updated and the "
+        "helper needs an update too. Vesper will try again on your next login.",
+    "трафика игры не видно": "no game traffic",
+    "Игра запущена, но её пакеты до сетевой карты не доходят. Почти всегда это VPN или прокси: "
+    "выключите его или уберите из него GenshinImpact.exe.":
+        "The game is running, but its packets don't reach the network adapter. It's almost always a VPN "
+        "or a proxy: turn it off or exclude GenshinImpact.exe from it.",
+    "Обновлено из игры:": "Updated from the game:",
+    "{n} материал|{n} материала|{n} материалов": "{n} material|{n} materials",
+    "мора {delta}": "Mora {delta}",
+    "{name} {old} → {new}": "{name} {old} → {new}",
+    "{name}: таланты {old} → {new}": "{name}: talents {old} → {new}",
+    "и ещё {n}": "and {n} more",
+    "Автоимпорт уже слушает игру: просто войдите в мир, и склад с уровнями обновятся сами. "
+    "Ниже можно загрузить файл GOOD.":
+        "Auto-import is already listening to the game: just enter the world, and your inventory and levels "
+        "will update on their own. You can load a GOOD file below.",
+
     # --- импорт из игры (import_dialog)
     "Vesper сам заберёт склад, уровни персонажей и мору, пока вы входите в игру.":
         "Vesper will pick up your inventory, character levels and Mora while you log in to the game.",

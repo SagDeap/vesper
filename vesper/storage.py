@@ -47,6 +47,7 @@ class UserState:
     condensed_resin: int = 0
     fragile_resin: int = 0
     language: str = ""  # "ru" или "en"; пусто - ещё не выбран, возьмётся из языка системы
+    auto_import: bool = False  # помощник захвата слушает игру, пока открыт Vesper
 
     def to_json(self) -> dict:
         return {
@@ -60,6 +61,7 @@ class UserState:
             "resin_now": self.resin_now,
             "condensed_resin": self.condensed_resin,
             "fragile_resin": self.fragile_resin,
+            "auto_import": self.auto_import,
             "inventory": {str(k): v for k, v in sorted(self.inventory.items()) if v},
             "plan": [asdict(e) for e in self.plan],
         }
@@ -78,6 +80,7 @@ class UserState:
             condensed_resin=int(d.get("condensed_resin", 0)),
             fragile_resin=int(d.get("fragile_resin", 0)),
             language=str(d.get("language", "ru")),  # сохранения до 1.2 - из русской версии, её и оставляем
+            auto_import=bool(d.get("auto_import", False)),
         )
 
     def entry(self, uid: str | None) -> PlanEntry | None:

@@ -61,9 +61,10 @@ def _rich(text: str = "", name: str = "") -> QWidget:
 
 
 class ImportDialog(QDialog):
-    def __init__(self, parent: QWidget, gd: GameData, state: UserState):
+    def __init__(self, parent: QWidget, gd: GameData, state: UserState, auto_import_active: bool = False):
         super().__init__(parent)
         self.gd, self.state = gd, state
+        self.auto_import_active = auto_import_active  # помощник уже слушает игру, второй PktMon не запустить
         self.imported: GoodImport | None = None
         self.report: ApplyReport | None = None
         self.run: capture.CaptureRun | None = None
@@ -232,6 +233,12 @@ class ImportDialog(QDialog):
             self.rsc.setVisible(True)
             self.rsc_note.setVisible(True)
             self._set_hint(self._route_hint() if not failure else "")
+        if self.helper is not None and self.auto_import_active:
+            self.cap_text.setText(tr("Автоимпорт уже слушает игру: просто войдите в мир, и склад с уровнями "
+                                     "обновятся сами. Ниже можно загрузить файл GOOD."))
+            for w in (self.start_btn, self.rsc, self.rsc_note):
+                w.setVisible(False)
+            self._set_hint("")
 
     def _start_capture(self):
         if self.helper is None or self.run is not None:
@@ -420,7 +427,7 @@ class ImportDialog(QDialog):
         if self.helper is not None:
             # подсказки показываем в карточке захвата, отдельная плашка не нужна
             self.net_card.setVisible(False)
-            if self.run is None and not self._got_data:
+            if self.run is None and not self._got_data and not self.auto_import_active:
                 self._set_hint(self._route_hint())
             return
         problems = []
@@ -469,7 +476,7 @@ class ImportDialog(QDialog):
         src.addStretch(1)
         bl.addLayout(src)
         ml.addWidget(self.manual_body)
-        self._set_manual_open(self.helper is None)
+        self._set_manual_open(self.helper is None or self.auto_import_active)
         return frame
 
     def _set_manual_open(self, open_: bool):
