@@ -6,6 +6,12 @@ ROOT = Path(__file__).resolve().parent.parent
 INSTALLER = ROOT / "installer"
 ISS = INSTALLER / "Vesper.iss"
 ISS_FILES = sorted(INSTALLER.rglob("*.iss"))
+ART = INSTALLER / "art"
+# картинки установщика (tools/installer_art.py): языковые лежат как <имя>.ru.png и <имя>.en.png
+ART_LANG = ["bg_main", "bg_done"] + [f"slide{i}" for i in range(1, 7)]
+ART_COMMON = ["bg_plain", "bg_params", "btn_main", "btn_main_hover", "btn_params", "btn_params_hover", "btn_done",
+              "btn_done_hover", "btn_prep", "btn_prep_hover", "toggle_on", "toggle_off", "seg_ru", "seg_en",
+              "dot_on", "dot_off", "bar_track", "bar_fill"]
 
 
 def section(text: str, name: str) -> str:
@@ -53,6 +59,14 @@ class InstallerScriptTest(unittest.TestCase):
         for s in ("function IsRelaunch", "{param:relaunch|0}", "--language={language}", "CloseApplications=yes",
                   "PrivilegesRequired=lowest", "AppId={{0A11E2A9-6E83-440E-8589-07619AD0AF1B}"):
             self.assertIn(s, self.all_text)
+
+    def test_art_present(self):
+        for name in ART_COMMON:
+            self.assertTrue((ART / f"{name}.png").is_file(), name)
+        for name in ART_LANG:
+            for lang in ("ru", "en"):
+                self.assertTrue((ART / f"{name}.{lang}.png").is_file(), f"{name}.{lang}")
+        self.assertTrue((ART / "layout.iss").is_file())
 
     def test_helper_path(self):
         self.assertIn(r'Source: "..\capture\target\release\vesper-capture.exe"', self.text)
