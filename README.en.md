@@ -28,6 +28,8 @@ What it does:
 - tells you what to farm today: which domains are open and which talent books and weapon materials you lack,
   plus weekly bosses;
 - turns what is missing into resin: how many domain, boss and Ley Line runs and how many days that takes;
+- shows the current version's wishes and events on a timeline, the next version's calendar from the livestream
+  and the official news;
 - includes beta characters and weapons (from leaks), and keeps the beta data up to date by itself;
 - pulls your inventory, character levels and Mora straight from the game, no third-party tools needed; GOOD files work too.
 
@@ -91,7 +93,14 @@ the way. Set how much resin you spend per day (200 by default) and what you have
 transient resin. Condensed resin claims 3 rewards per run, so you need fewer runs for the same resin.
 Drops are averages, so this is an estimate.
 
-Everything is saved automatically. `Ctrl+1/2/3/4` switch screens, `Delete` removes the selected target.
+Events shows what's on in the game: the current version's wishes and events as bars a month ahead, in your
+server's time, with a "today" marker. A wish bar shows who is on the banner, and its tooltip tells you whether
+they are in your plan. Click a bar to read the whole announcement, as in the game. Once HoYoverse posts the next
+version's calendar after the livestream, it appears below as a picture. Under it is the HoYoLAB news feed, which
+opens in your browser. The "Leaks" switch (off by default) adds beta characters and weapons and entries about new
+beta builds. Without internet the tab shows what it downloaded last time and says how old that data is.
+
+Everything is saved automatically. `Ctrl+1` … `Ctrl+5` switch screens, `Delete` removes the selected target.
 
 ## Importing from the game
 
@@ -137,6 +146,12 @@ button updates everything at once.
 
 When a beta character is released, their target in your plan switches to the release data by itself.
 
+Wishes and events on the Events tab come from the in-game announcements, the same board you see in the game.
+The news and the next version's calendar come from the official HoYoLAB feed. No account login is needed, and
+everything is requested in the app's language. Nothing official about the next version is published before
+the livestream, so its calendar only shows up after the stream, and exact dates a couple of days before the update.
+Leaks, if you turn them on, are downloaded from nanoka.cc while the app runs and are kept only in the `cache` folder.
+
 ## Contributing
 
 Found a bug or have an idea? Open an [issue](https://github.com/SagDeap/vesper/issues), English is fine.
@@ -149,6 +164,9 @@ Future plans are in [ROADMAP.md](ROADMAP.md), feel free to pick a task from ther
   names stay in English until gi.yatta.moe knows the Russian ones.
 - The Traveler's three talents are all counted with the same cost table.
 - EXP already earned within the current level is ignored, and same-tier material exchanges (Dust of Azoth etc.) aren't supported.
+- The next version's calendar from the livestream is a picture; it turns into bars once the events reach
+  the in-game announcements. If HoYoverse changes the announcement format, the Events tab keeps showing
+  the last downloaded data until a Vesper update.
 
 ## License
 

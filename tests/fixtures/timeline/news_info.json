@@ -1,0 +1,38 @@
+{
+  "retcode": 0,
+  "message": "OK",
+  "data": {
+    "list": [
+      {
+        "post": {"post_id": "9003", "subject": "Демонстрация персонажа: Тестия", "created_at": 1814261400,
+                 "desc": "Скоро в игре", "cover": "https://upload.example/9003_cover.jpg",
+                 "multi_language_info": {"lang_subject": {"en-us": "Character Demo: Testia"}}},
+        "cover_list": [{"url": "https://upload.example/9003_list.jpg", "width": 1280, "height": 720}],
+        "image_list": []
+      },
+      {
+        "post": {"post_id": "9002", "subject": "Календарь событий версии 9.2", "created_at": 1814184000,
+                 "desc": "Нажмите на изображение", "cover": "",
+                 "multi_language_info": {"lang_subject": {"en-us": "Version 9.2 Event Calendar",
+                                                          "ru-ru": "Календарь событий версии 9.2"}}},
+        "cover_list": [{"url": "https://upload.example/cal92.jpg", "width": 2560, "height": 1440}],
+        "image_list": [{"url": "https://upload.example/cal92.jpg", "width": 2560, "height": 1440}]
+      },
+      {
+        "post": {"post_id": "9001", "subject": "Обои версии 9.1", "created_at": 1814090400,
+                 "desc": "", "cover": "https://upload.example/9001_cover.jpg", "multi_language_info": null},
+        "cover_list": [],
+        "image_list": []
+      },
+      {
+        "post": {"post_id": "8001", "subject": "Календарь событий версии 9.1", "created_at": 1810292400,
+                 "desc": "", "cover": "",
+                 "multi_language_info": {"lang_subject": {"en-us": "Version 9.1 Event Calendar"}}},
+        "cover_list": [{"url": "https://upload.example/cal91.jpg"}],
+        "image_list": [{"url": "https://upload.example/cal91.jpg"}]
+      }
+    ],
+    "last_id": "4",
+    "is_last": false
+  }
+}

@@ -387,6 +387,76 @@ EN_TEXTS: dict[str, str] = {
         "Estimated from average drops at World Level 8, level IV domains, without crafting.",
     "Мора, которая выпадет попутно, вычтена.": "Mora that drops along the way is subtracted.",
 
+    # --- экран «События» (timeline_tab)
+    "События": "Events",
+    "янв": "Jan", "фев": "Feb", "мар": "Mar", "апр": "Apr", "мая": "May", "июн": "Jun",
+    "июл": "Jul", "авг": "Aug", "сен": "Sep", "окт": "Oct", "ноя": "Nov", "дек": "Dec",
+    "{day} {month}": "{month} {day}",
+    "Уведомления": "Notices",
+    "Информация": "Info",
+    "Сливы": "Leaks",
+    "Уведомление": "Notice",
+    "Событие": "Event",
+    "Слив": "Leak",
+    "Что происходит в игре": "What's on in the game",
+    "Показывать будущих персонажей и оружие из беты и записи о новых сборках.\n"
+    "Это утечки: до выхода всё может поменяться.":
+        "Show upcoming characters and weapons from the beta and entries about new builds.\n"
+        "These are leaks: anything can change before release.",
+    "Версия {name} до {date}": "Version {name} until {date}",
+    "{what}, ещё {left}": "{what}, {left} left",
+    "сервер {server}": "{server} server",
+    "Обновляю…": "Updating…",
+    "Нет связи, данные от {time}": "Offline, data from {time}",
+    "Обновлено {time}": "Updated {time}",
+    "сегодня в {time}": "today at {time}",
+    "{date} в {time}": "{date}, {time}",
+    "Загружаю объявления игры и новости…": "Loading in-game announcements and news…",
+    "Не получилось загрузить события": "Couldn't load the events",
+    "Нужен интернет: события берутся из объявлений игры, новости - с HoYoLAB.":
+        "An internet connection is needed: events come from the in-game announcements, news from HoYoLAB.",
+    "Повторить": "Try again",
+    "Молитвы и события": "Wishes and events",
+    "время сервера, по клику - объявление целиком": "server time, click for the full announcement",
+    "В объявлениях игры сейчас нет событий.": "There are no events in the in-game announcements right now.",
+    "Молитвы": "Wishes",
+    "версия {name}": "version {name}",
+    "новая версия": "new version",
+    "закончилось {date}": "ended {date}",
+    "с {date}": "from {date}",
+    "до {date}": "until {date}",
+    "{until}, ещё {left}": "{until}, {left} left",
+    "{dates}, время сервера {server}": "{dates}, {server} server time",
+    "Начинается с выходом обновления.": "Starts with the update.",
+    "5★: {names}": "5★: {names}",
+    "4★: {names}": "4★: {names}",
+    "Есть в вашем плане: {names}": "In your plan: {names}",
+    "Загружаю картинку…": "Loading the picture…",
+    "Версия {version}: календарь со стрима": "Version {version}: calendar from the livestream",
+    "Картинка из конца стрима с официального HoYoLAB, опубликована {date}. Точные даты событий и молитв "
+    "появятся в объявлениях игры за пару дней до обновления, тогда они встанут на полоски выше.":
+        "The picture from the end of the livestream, posted on the official HoYoLAB on {date}. Exact dates of events "
+        "and wishes appear in the in-game announcements a couple of days before the update, and then they show up "
+        "on the timeline above.",
+    "Открыть крупно": "View full size",
+    "На HoYoLAB": "On HoYoLAB",
+    "В бете {version}": "In beta {version}",
+    "слив": "leak",
+    "Из утечек бета-версии (nanoka.cc). Когда выйдут, неизвестно, до релиза всё может поменяться. "
+    "Добавить их в план можно на экране «План».":
+        "From beta leaks (nanoka.cc). Release dates are unknown, and anything can change before release. "
+        "You can add them to your plan on the Plan tab.",
+    "Бета ещё не загружена: Vesper скачивает её при запуске раз в сутки.":
+        "The beta isn't loaded yet: Vesper downloads it at startup once a day.",
+    "Новости": "News",
+    "Пока пусто": "Nothing here yet",
+    "{title}\n\nОткроется в браузере": "{title}\n\nOpens in the browser",
+    "оружие: {names}": "weapons: {names}",
+    "{n} набор артефактов|{n} набора артефактов|{n} наборов артефактов": "{n} artifact set|{n} artifact sets",
+    "{n} новый враг|{n} новых врага|{n} новых врагов": "{n} new enemy|{n} new enemies",
+    "Бета {build}: {names}": "Beta {build}: {names}",
+    "Бета {build}: {what}": "Beta {build}: {what}",
+
     # --- запуск (app)
     "Сохранение повреждено": "Save file is damaged",
     "Не получилось прочитать {file}:\n{error}\n\nФайл переименован в {backup}, план начнётся с чистого листа.":
