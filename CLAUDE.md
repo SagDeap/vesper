@@ -33,7 +33,8 @@
 - **Обратные слэши в путях Windows.** Если правишь файлы скриптом из heredoc или строкой Python, `\t`, `\r`, `\v`
   в путях вроде `..\capture\target\release` легко превращаются в управляющие символы. Так однажды сломался
   `installer/Vesper.iss`. Сейчас это ловит `tests/test_installer.py`, но лучше правь такие места напрямую.
-- `installer/Vesper.iss` хранится в UTF-8 с BOM, так его читает Inno Setup.
+- Все `.iss` в `installer/` хранятся в UTF-8 с BOM и CRLF, так их читает Inno Setup (проверяет `tests/test_installer.py`).
+  Редактор и скрипты часто пишут LF без BOM: после правки нормализуй.
 
 ## Команды
 
@@ -45,6 +46,7 @@ python tools/build_data.py                       # обновить базу (re
 python tools/build.py                            # помощник capture, dist/Vesper.exe, portable, установщик
 python tools/build.py --no-installer             # без Inno Setup
 python tools/build.py --capture-only             # только vesper-capture.exe
+python tools/installer_art.py                     # картинки и раскладка установщика (нужен cache/ с иконками и «Событиями»)
 cd capture && cargo test --release --locked      # тесты помощника на Rust
 ```
 
@@ -112,7 +114,14 @@ cd capture && cargo test --release --locked      # тесты помощника
   `main_window.py`, вкладки `plan_tab.py`, `inventory_tab.py`, `result_tab.py`, `today_tab.py`, диалоги.
   `onboarding.py` - знакомство при первом запуске (показывается, пока `UserState.onboarded` ложно
   и план со складом пусты; снова - «Ещё» → «Как пользоваться»).
-- `installer/Vesper.iss` - Inno Setup, `Vesper.spec` - PyInstaller onefile.
+- `installer/Vesper.iss` - Inno Setup 7, `Vesper.spec` - PyInstaller onefile. Мастер свой, в стиле Vesper: экраны
+  «главный», «параметры», «установка» со слайд-шоу и «готово» рисует код в `installer/ui/` поверх стандартного
+  мастера, который работает под ними (Enter и Esc, тихий режим, деинсталлятор - родные). `winapi.iss` - функции
+  Windows, `modes.iss` - перезапуск установщика (язык RU | EN, «для всех», режим прошлой установки: окна выбора
+  режима нет, а `UsePreviousPrivileges` без него не работает), `art.iss` - картинки и текст, `screens.iss` - экраны,
+  щелчки и наведение, `motion.iss` - появление окна, переходы через окно-оверлей, слайды. Картинки (в 2x)
+  и координаты элементов (`installer/art/layout.iss`) генерирует `tools/installer_art.py` из свежих снимков
+  программы на обоих языках: координаты меняются только в его `LAYOUT`. Весь текст экранов - в `[CustomMessages]`.
 - `.github/workflows/tests.yml` - тесты Python и Rust на каждый push и PR; `release.yml` - сборка и прикрепление
   exe к релизу (можно перезапустить вручную с `tag`).
 
@@ -132,6 +141,27 @@ cd capture && cargo test --release --locked      # тесты помощника
 - `processEvents()` в сценарии проверки не выполняет `deleteLater` (зови `sendPostedEvents(None, DeferredDelete)`)
   и может не дойти до отложенного показа виджета, добавленного в уже видимое окно. В коде такой виджет
   показывай явно сразу после `addWidget`.
+
+## Подводные камни установщика (Inno Setup 7, Pascal Script)
+
+- `/` двух целых - целочисленное деление: для дробей пиши `X / (Y * 1.0)`.
+- `TCanvas.Draw` и `Rect()` есть в справке, но в Pascal Script их нет: копируй через `BitBlt`/`StretchBlt`
+  по `Canvas.Handle`, прямоугольник заводи переменной `TRect`.
+- `Exec`, `ShellExec` и `ExecAsOriginalUser` не запускают собственный exe установщика («Отказано в доступе»):
+  перезапуск идёт через `cmd /c start "" "{srcexe}" ...` (`RelaunchSetup` в `ui/modes.iss`).
+- Inno разбирает командную строку по правилам Delphi: обратный слэш перед кавычкой её не экранирует.
+- Список задач заполняется, только когда мастер проходит (хотя бы пропуская) страницу задач, поэтому свои
+  страницы стоят после `wpSelectTasks`. Если пропущены все страницы до установки, Inno всё равно показывает
+  «Готово к установке».
+- Файлы с `dontcopy` достаются при запуске одним `ExtractTemporaryFiles`: во время установки распаковка одного
+  файла из сплошного архива идёт с начала архива и тормозит установку на минуты.
+- Страницу Preparing Inno показывает на миг при каждой установке; «Vesper запущен» рисуем, только если на ней
+  появился выбор «закрыть приложения».
+- `PrintWindow` с `PW_RENDERFULLCONTENT` в 32-битном Setup не работает, а без него рисует тёмную тему белым.
+  Снимок окна - `GetDC` + `BitBlt` (DWM отдаёт собственную поверхность окна, даже перекрытого). Перед снимком
+  `RedrawWindow(..., RDW_UPDATENOW or RDW_ALLCHILDREN)`: холст лежит на дочерней панели.
+- Проверять мастер щелчками мыши можно, только когда за компьютером никого нет: Windows не выводит окно вперёд,
+  и щелчок уйдёт в чужое окно. Без мыши - `BM_CLICK` по кнопкам Inno и снимки окон через их контекст.
 
 ## Данные и расчёты
 
