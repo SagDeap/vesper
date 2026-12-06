@@ -51,7 +51,7 @@ cd capture && cargo test --release --locked      # тесты помощника
 ```
 
 Для помощника захвата нужны Rust (https://rustup.rs) и MSVC Build Tools с C++ и Windows SDK. Без cargo Vesper
-соберётся, но импорт из игры будет только через файл GOOD. Для установщика нужен Inno Setup 6 или 7.
+соберётся, но импорт из игры будет только через файл GOOD. Для установщика нужен Inno Setup 7: на 6 его Pascal-код не собирается.
 
 Проверка интерфейса без окна: `QT_QPA_PLATFORM=offscreen` и `QT_QPA_FONTDIR=C:/Windows/Fonts` (без этого
 нет шрифтов). Символов вроде ✗ и ⚗ в шрифтах нет, не используй их в интерфейсе. Английскую версию включает

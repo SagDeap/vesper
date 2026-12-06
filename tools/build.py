@@ -4,7 +4,7 @@
     python tools/build.py --no-installer
     python tools/build.py --capture-only    # только помощник capture/ (vesper-capture.exe)
 
-Нужны pyinstaller (requirements-dev.txt) и для установщика - Inno Setup 6/7 (https://jrsoftware.org).
+Нужны pyinstaller (requirements-dev.txt) и для установщика - Inno Setup 7 (https://jrsoftware.org).
 Для импорта из игры нужен Rust (https://rustup.rs) с MSVC Build Tools: если cargo не найден,
 Vesper соберётся без помощника, и в окне импорта останется только загрузка файла GOOD.
 """
@@ -26,16 +26,15 @@ if hasattr(sys.stdout, "reconfigure"):  # консоль может быть н�
 
 
 def find_iscc() -> str | None:
-    if found := shutil.which("iscc"):
-        return found
+    """Сначала Inno Setup 7: на раннерах GitHub в PATH лежит iscc от предустановленного Inno Setup 6,
+    а установщик на нём не собирается (Pascal-код мастера пишется под 7)."""
     roots = [os.environ.get("LOCALAPPDATA", "") + r"\Programs", os.environ.get("ProgramFiles(x86)", ""),
              os.environ.get("ProgramFiles", "")]
     for root in roots:
-        for ver in ("7", "6"):
-            path = Path(root) / f"Inno Setup {ver}" / "ISCC.exe"
-            if root and path.exists():
-                return str(path)
-    return None
+        path = Path(root) / "Inno Setup 7" / "ISCC.exe"
+        if root and path.exists():
+            return str(path)
+    return shutil.which("iscc")
 
 
 CAPTURE_DIR = ROOT / "capture"
