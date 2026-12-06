@@ -43,8 +43,8 @@ class InstallerScriptTest(unittest.TestCase):
     def test_no_long_dashes(self):
         for f in ISS_FILES:
             text = f.read_bytes().decode("utf-8-sig")
-            self.assertNotIn("—", text, f.name)
-            self.assertNotIn("–", text, f.name)
+            self.assertNotIn("\u2014", text, f.name)
+            self.assertNotIn("\u2013", text, f.name)
 
     def test_custom_messages_pairs(self):
         # каждый текст на экране есть на обоих языках
