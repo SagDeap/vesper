@@ -16,9 +16,7 @@
 An upgrade planner for Genshin Impact. Pick the characters and weapons you want to build, enter or import
 your inventory, and Vesper shows who has enough of everything, what you can craft and what you still need to farm.
 
-> **The interface is in English and Russian.** The screenshots below are from the Russian version.
-
-![Plan screen: the Tsaritsa and Danica from the beta, then Citlali and Bennett; the card order sets the priority](docs/screenshots/plan.png)
+![Vesper 2.0, the Plan screen: Mavuika with her weapon, Columbina, Citlali and Bennett; the card order sets the priority](docs/screenshots/plan.en.png)
 
 What it does:
 
@@ -54,6 +52,8 @@ The interface language is English or Russian. On first launch Vesper picks your 
 passes on the language it ran in), and you can change it any time in More → Language or with the switch in
 the welcome window. No restart needed, your plan and inventory stay as they are.
 
+![Welcome window on first launch: three steps to get started and the language switch](docs/screenshots/onboarding.en.png)
+
 Running from source (Python 3.10+):
 
 ```bash
@@ -66,23 +66,23 @@ python main.py
 
 ## How to use it
 
-![Adding Danica, moving her up the priority list and checking the allocation](docs/screenshots/demo.gif)
+![A tour of Vesper 2.0: plan, inventory, auto-import from the game, allocation, Today, Events and switching the language](docs/screenshots/demo.en.gif)
 
 On the Plan tab, add characters and weapons. The card order is the priority, and you can change it
 by dragging. On the right, set the current and target level and how far to level the talents.
 The "ascended" switch means the ascension at this level (20, 40 … 80) is already done.
 
-![Character picker: search, filters by element, weapon and rarity, beta characters are marked](docs/screenshots/picker.png)
+![Character picker: search in English or Russian, filters by element, weapon and rarity](docs/screenshots/picker.en.png)
 
 On the Inventory tab, type in how many materials you have or press "Import from game".
 It shows how much of each material the whole plan needs and what you already have enough of.
 
-![Inventory: material counts and how many the plan needs](docs/screenshots/inventory.png)
+![Inventory: material counts and how many the plan needs](docs/screenshots/inventory.en.png)
 
 Allocation shows what each target has (✓), what you need to craft (+N) and what is missing (-N).
 It also has the crafting steps in order, a farming list with domain days and what will be left in your inventory.
 
-![Allocation screen: the Tsaritsa from the beta has everything she needs, some materials are crafted, the crafting list is on the right](docs/screenshots/allocation.png)
+![Allocation screen: Mavuika has everything she needs, some materials are crafted, the crafting list is on the right](docs/screenshots/allocation.en.png)
 
 Today starts with a plan for the selected day: where to go and how many runs, for example
 "3 condensed + 1 run" for 200 resin. Below it shows which domains are open on the selected day
@@ -93,12 +93,16 @@ the way. Set how much resin you spend per day (200 by default) and what you have
 transient resin. Condensed resin claims 3 rewards per run, so you need fewer runs for the same resin.
 Drops are averages, so this is an estimate.
 
+![Today: clicking through the days of the week, the daily plan changes: where to go and how much condensed resin to use](docs/screenshots/today.en.gif)
+
 Events shows what's on in the game: the current version's wishes and events as bars a month ahead, in your
 server's time, with a "today" marker. A wish bar shows who is on the banner, and its tooltip tells you whether
 they are in your plan. Click a bar to read the whole announcement, as in the game. Once HoYoverse posts the next
 version's calendar after the livestream, it appears below as a picture. Under it is the HoYoLAB news feed, which
 opens in your browser. The "Leaks" switch (off by default) adds beta characters and weapons and entries about new
 beta builds. Without internet the tab shows what it downloaded last time and says how old that data is.
+
+![Events: the current version's wishes and events as bars by date, with the "today" and next version markers](docs/screenshots/timeline.en.png)
 
 Everything is saved automatically. `Ctrl+1` … `Ctrl+5` switch screens, `Delete` removes the selected target.
 
@@ -114,7 +118,7 @@ your inventory, character levels and talents, weapons and Mora by itself.
 3. A few seconds after you log in, checkmarks appear, followed by a preview: how many materials will be loaded
    and whose levels and talents in the plan will be updated. Then press "Import".
 
-![Import window: Vesper is waiting for the game, inventory and characters are already received](docs/screenshots/import.png)
+![Import window: the data from the game is in, and below you see how many materials will load and whose levels and talents will change](docs/screenshots/import.en.png)
 
 How it works: a small helper uses PktMon, which is built into Windows, to get a copy of the game's network
 packets and decrypts them the same way [Irminsul](https://github.com/konkers/irminsul) does; it is built on
@@ -129,6 +133,8 @@ the helper listens to the game in the background, and every time you enter the w
 levels, ascensions and talents of goals in the plan update on their own, just like after a manual import.
 A notice at the bottom of the window shows what changed, and the line under the toggle shows what the helper
 is doing right now.
+
+![Auto-import: turn on the toggle, the helper waits for you to log in, then the inventory updates and a notice shows what changed](docs/screenshots/auto-import.en.gif)
 
 - Windows asks for administrator rights once per Vesper launch, so open Vesper before you log into the game.
   If the game is already in the world, the line under the toggle will ask you to log in again.
