@@ -73,7 +73,7 @@ en.UiInstall=Install
 ru.UiUpdate=Обновить
 en.UiUpdate=Update
 ru.UiTagline=Планировщик прокачки для Genshin Impact
-en.UiTagline=Upgrade planner for Genshin Impact
+en.UiTagline=Level-up planner for Genshin Impact
 ru.UiParamsLink=Параметры установки
 en.UiParamsLink=Installation options
 ru.UiBack=‹ Назад
@@ -171,3 +171,5 @@ end;
 #include "ui\winapi.iss"
 #include "art\layout.iss"
 #include "ui\modes.iss"
+#include "ui\art.iss"
+#include "ui\screens.iss"
