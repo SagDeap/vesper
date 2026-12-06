@@ -20,6 +20,8 @@ const
   DT_NOPREFIX = $800;
   DT_END_ELLIPSIS = $8000;
   SPI_GETCLIENTAREAANIMATION = $1042;
+  RDW_UPDATENOW = $100;
+  RDW_ALLCHILDREN = $80;
 
 type
   TWinPoint = record
@@ -41,6 +43,7 @@ function SetWindowPos(hWnd, hWndInsertAfter: HWND; X, Y, cx, cy: Integer; uFlags
 function ClientToScreen(hWnd: HWND; var lpPoint: TWinPoint): BOOL; external 'ClientToScreen@user32.dll stdcall';
 function ScreenToClient(hWnd: HWND; var lpPoint: TWinPoint): BOOL; external 'ScreenToClient@user32.dll stdcall';
 function GetCursorPos(var lpPoint: TWinPoint): BOOL; external 'GetCursorPos@user32.dll stdcall';
+function RedrawWindow(hWnd: HWND; lprcUpdate, hrgnUpdate: NativeUInt; flags: UINT): BOOL; external 'RedrawWindow@user32.dll stdcall';
 function GetDC(hWnd: HWND): NativeUInt; external 'GetDC@user32.dll stdcall';
 function ReleaseDC(hWnd: HWND; hDC: NativeUInt): Integer; external 'ReleaseDC@user32.dll stdcall';
 function DrawText(hDC: NativeUInt; lpString: String; nCount: Integer; var lpRect: TWinRect; uFormat: UINT): Integer; external 'DrawTextW@user32.dll stdcall';

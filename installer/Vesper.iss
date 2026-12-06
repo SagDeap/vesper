@@ -173,3 +173,4 @@ end;
 #include "ui\modes.iss"
 #include "ui\art.iss"
 #include "ui\screens.iss"
+#include "ui\motion.iss"

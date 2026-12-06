@@ -35,14 +35,25 @@ var
   LastProgressPaint: DWORD;
   SlideCache: array of TBitmap;  // готовые кадры слайдов с подписью и точками
   GoTimer: UINT_PTR;
+  Animate: Boolean;  // анимации в Windows включены и окно есть (motion.iss)
+
+// из motion.iss
+procedure ChangeScreen(Screen: Integer); forward;
+procedure FadeOutWindow; forward;
+procedure MotionPump; forward;
+
+// Страница Preparing ждёт ответа: Inno показал список занятых файлов и выбор «закрыть приложения или нет».
+// Обычно Inno проходит эту страницу сам, тогда на экране остаётся установка
+function PreparingBlocked: Boolean;
+begin
+  Result := WizardForm.PreparingYesRadio.Visible or WizardForm.PreparingMemo.Visible;
+end;
 
 function ScreenOf(PageID: Integer): Integer;
 begin
   if PageID = ParamsPage.ID then
     Result := scParams
-  else if PageID = wpPreparing then
-    Result := scBusy
-  else if (PageID = wpInstalling) or (PageID = wpReady) then
+  else if (PageID = wpPreparing) or (PageID = wpInstalling) or (PageID = wpReady) then
     Result := scInstall
   else if PageID = wpFinished then
     Result := scDone
@@ -337,8 +348,10 @@ begin
     Mode := imAllUsers;
   Leaving := True;
   if RelaunchSetup(SetupParams(Lang, Mode, ''), False) then
-    WizardForm.Close
-  else
+  begin
+    FadeOutWindow;
+    WizardForm.Close;
+  end else
     Leaving := False;
 end;
 
@@ -368,8 +381,10 @@ begin
   else
     Result := RelaunchSetup(SetupParams('', imCurrentUser, Extra), True);
   if Result then
-    WizardForm.Close
-  else
+  begin
+    FadeOutWindow;
+    WizardForm.Close;
+  end else
     Leaving := False;
 end;
 
@@ -550,7 +565,7 @@ end;
 <event('CurPageChanged')>
 procedure ScreensCurPageChanged(CurPageID: Integer);
 begin
-  ShowScreen(ScreenOf(CurPageID));
+  ChangeScreen(ScreenOf(CurPageID));
   // «Готово к установке» Inno показывает, только когда все страницы до неё пропущены (/VESPERGO): жмём за человека
   if (CurPageID = wpReady) and (GoTimer = 0) then
     GoTimer := SetTimer(0, 0, 10, CreateCallback(@GoTimerTick));
@@ -577,6 +592,11 @@ procedure ScreensCurInstallProgressChanged(CurProgress, MaxProgress: Integer);
 begin
   if MaxProgress > 0 then
     RealProgress := Round(CurProgress * 1000.0 / MaxProgress);
+  if Animate then
+  begin
+    MotionPump;  // полосу и слайды двигает motion.iss
+    Exit;
+  end;
   ShownProgress := RealProgress;
   // Inno зовёт это тысячи раз за установку: перерисовка на каждый вызов замедлила бы её в разы
   if UiReady and (CurScreen = scInstall) and (GetTickCount - LastProgressPaint >= 50) then
