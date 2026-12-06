@@ -32,6 +32,8 @@ var
   SlideIndex: Integer;
   RealProgress, ShownProgress: Integer;  // прогресс установки, 0..1000
   BusyDx, BusyDy: Integer;  // насколько сдвинуты родные контролы страницы Preparing
+  BusyShrink: Integer;  // и насколько укорочен список занятых файлов
+  BusyMoved: Boolean;
   LastProgressPaint: DWORD;
   SlideCache: array of TBitmap;  // готовые кадры слайдов с подписью и точками
   GoTimer: UINT_PTR;
@@ -264,11 +266,25 @@ end;
 
 // --- родные контролы на наших экранах
 
+// Родные контролы страницы Preparing - на наш экран под заголовок (Show) и обратно.
+// Список занятых файлов у Inno высокий: укорачиваем его, чтобы переключатели встали над нашей кнопкой
 procedure MoveBusyControls(Show: Boolean);
 var
-  I: Integer;
+  I, Sign: Integer;
   C: TControl;
 begin
+  if Show = BusyMoved then
+    Exit;
+  BusyMoved := Show;
+  if Show then
+    Sign := 1
+  else
+  begin
+    Sign := -1;
+    WizardForm.PreparingMemo.Height := WizardForm.PreparingMemo.Height + BusyShrink;
+    WizardForm.PreparingYesRadio.Top := WizardForm.PreparingYesRadio.Top + BusyShrink;
+    WizardForm.PreparingNoRadio.Top := WizardForm.PreparingNoRadio.Top + BusyShrink;
+  end;
   for I := 0 to 3 do
   begin
     case I of
@@ -279,21 +295,24 @@ begin
       C := WizardForm.PreparingNoRadio;
     end;
     if Show then
-    begin
-      if C.Parent <> UiPanel then
-      begin
-        C.Parent := UiPanel;
-        C.Left := C.Left + BusyDx;
-        C.Top := C.Top + BusyDy;
-      end;
-    end else if C.Parent = UiPanel then
-    begin
+      C.Parent := UiPanel
+    else
       C.Parent := WizardForm.PreparingPage;
-      C.Left := C.Left - BusyDx;
-      C.Top := C.Top - BusyDy;
-    end;
+    C.Left := C.Left + Sign * BusyDx;
+    C.Top := C.Top + Sign * BusyDy;
   end;
   WizardForm.PreparingErrorBitmapImage.Visible := False;
+  if Show then
+  begin
+    BusyShrink := WizardForm.PreparingNoRadio.Top + WizardForm.PreparingNoRadio.Height - (Dp(PrepBtnY) - Dp(14));
+    if BusyShrink > WizardForm.PreparingMemo.Height - Dp(48) then
+      BusyShrink := WizardForm.PreparingMemo.Height - Dp(48);
+    if BusyShrink < 0 then
+      BusyShrink := 0;
+    WizardForm.PreparingMemo.Height := WizardForm.PreparingMemo.Height - BusyShrink;
+    WizardForm.PreparingYesRadio.Top := WizardForm.PreparingYesRadio.Top - BusyShrink;
+    WizardForm.PreparingNoRadio.Top := WizardForm.PreparingNoRadio.Top - BusyShrink;
+  end;
 end;
 
 procedure ShowScreen(Screen: Integer);
