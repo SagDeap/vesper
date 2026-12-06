@@ -3,18 +3,56 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ISS = ROOT / "installer" / "Vesper.iss"
+INSTALLER = ROOT / "installer"
+ISS = INSTALLER / "Vesper.iss"
+ISS_FILES = sorted(INSTALLER.rglob("*.iss"))
+
+
+def section(text: str, name: str) -> str:
+    """Текст секции [name] до следующей секции."""
+    m = re.search(rf"^\[{re.escape(name)}\][ \t]*\r?$(.*?)(?=^\[\w+\][ \t]*\r?$|\Z)", text, re.M | re.S)
+    return m.group(1) if m else ""
 
 
 class InstallerScriptTest(unittest.TestCase):
     def setUp(self):
         self.text = ISS.read_bytes().decode("utf-8-sig")
+        self.all_text = "\n".join(f.read_bytes().decode("utf-8-sig") for f in ISS_FILES)
 
     def test_no_control_characters(self):
         # так однажды сломался путь к помощнику: "\t", "\r" и "\v" из пути превратились в символы
-        for n, line in enumerate(self.text.split("\n"), 1):
-            line = line.removesuffix("\r")
-            self.assertFalse(re.search(r"[\x00-\x08\x0b-\x1f]", line), f"управляющий символ в строке {n}: {line!r}")
+        for f in ISS_FILES:
+            for n, line in enumerate(f.read_bytes().decode("utf-8-sig").split("\n"), 1):
+                line = line.removesuffix("\r")
+                self.assertFalse(re.search(r"[\x00-\x08\x0b-\x1f]", line),
+                                 f"управляющий символ в {f.name}:{n}: {line!r}")
+
+    def test_encoding(self):
+        # Inno Setup читает сценарии как UTF-8 только с BOM, а концы строк в installer/ - CRLF
+        for f in ISS_FILES:
+            data = f.read_bytes()
+            self.assertTrue(data.startswith(b"\xef\xbb\xbf"), f"{f.name}: нет BOM")
+            self.assertNotRegex(data, rb"(?<!\r)\n", f"{f.name}: есть концы строк без CR")
+
+    def test_no_long_dashes(self):
+        for f in ISS_FILES:
+            text = f.read_bytes().decode("utf-8-sig")
+            self.assertNotIn("—", text, f.name)
+            self.assertNotIn("–", text, f.name)
+
+    def test_custom_messages_pairs(self):
+        # каждый текст на экране есть на обоих языках
+        names = re.findall(r"^(ru|en)\.(\w+)=", section(self.text, "CustomMessages"), re.M)
+        ru = {n for lang, n in names if lang == "ru"}
+        en = {n for lang, n in names if lang == "en"}
+        self.assertTrue(ru)
+        self.assertEqual(ru, en)
+
+    def test_kept_behaviour(self):
+        # тихое обновление из программы, язык программы и установка без прав администратора
+        for s in ("function IsRelaunch", "{param:relaunch|0}", "--language={language}", "CloseApplications=yes",
+                  "PrivilegesRequired=lowest", "AppId={{0A11E2A9-6E83-440E-8589-07619AD0AF1B}"):
+            self.assertIn(s, self.all_text)
 
     def test_helper_path(self):
         self.assertIn(r'Source: "..\capture\target\release\vesper-capture.exe"', self.text)
