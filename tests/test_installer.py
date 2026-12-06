@@ -60,6 +60,20 @@ class InstallerScriptTest(unittest.TestCase):
                   "PrivilegesRequired=lowest", "AppId={{0A11E2A9-6E83-440E-8589-07619AD0AF1B}"):
             self.assertIn(s, self.all_text)
 
+    def test_russian_titles_without_long_dash(self):
+        # в Russian.isl из Inno в этих заголовках длинное тире, переопределяем
+        messages = section(self.text, "Messages")
+        self.assertIn("ru.SetupWindowTitle=Установка - %1", messages)
+        self.assertIn("ru.UninstallAppFullTitle=Деинсталляция - %1", messages)
+
+    def test_setup_directives(self):
+        for s in ("WizardStyle=modern dark hidebevels", "WizardBackColor=#0f1117", "ShowLanguageDialog=no",
+                  "PrivilegesRequiredOverridesAllowed=commandline", "DisableWelcomePage=yes", "DisableDirPage=yes",
+                  "DisableReadyPage=yes", '#include "ui\winapi.iss"'):
+            self.assertIn(s, self.text)
+        langs = re.findall(r'^Name: "(\w+)"', section(self.text, "Languages"), re.M)
+        self.assertEqual(langs, ["en", "ru"])  # английский первым: им становится любой язык системы, кроме русского
+
     def test_art_present(self):
         for name in ART_COMMON:
             self.assertTrue((ART / f"{name}.png").is_file(), name)

@@ -115,8 +115,8 @@ def bgr(color: str) -> str:
 
 
 def layout_iss() -> str:
-    lines = ["; Сгенерировано tools/installer_art.py, руками не править.",
-             "; Координаты в дизайн-пикселях: клиентская область окна 640x440 при масштабе 100%.",
+    lines = ["// Сгенерировано tools/installer_art.py, руками не править.",
+             "// Координаты в дизайн-пикселях: клиентская область окна 640x440 при масштабе 100%.",
              "const",
              f"  UiW = {UI_W};", f"  UiH = {UI_H};", f"  SlideCount = {len(SLIDES)};",
              f"  BtnPadL = {BTN_PAD[0]};", f"  BtnPadT = {BTN_PAD[1]};", f"  BtnPadR = {BTN_PAD[2]};",
