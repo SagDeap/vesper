@@ -81,6 +81,11 @@ class AutoImport:
         return self.run is not None
 
     @property
+    def active(self) -> bool:
+        """Работает или вот-вот запустится: второй захват (ручной импорт) сейчас запускать нельзя."""
+        return self.run is not None or self._pending
+
+    @property
     def idle(self) -> bool:
         """Не работает, не запускается и не ждёт выхода старого помощника: опрашивать больше нечего."""
         self._reap()

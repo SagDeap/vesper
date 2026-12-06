@@ -273,7 +273,7 @@ class MainWindow(QMainWindow):
         self.save()
 
     def open_import(self):
-        dlg = ImportDialog(self, self.gd, self.state, auto_import_active=self.auto_import.running)
+        dlg = ImportDialog(self, self.gd, self.state, auto_import_active=self.auto_import.active)
         if dlg.exec():
             self.plan.rebuild()
             self.inventory.reload_values()

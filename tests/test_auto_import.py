@@ -140,6 +140,7 @@ class AutoImportTest(unittest.TestCase):
         poll_until(self, ai, bool)
         ai.stop()
         ai.start()  # выключили и сразу включили
+        self.assertTrue(ai.active, "ручной захват сейчас запускать нельзя")
         poll_until(self, ai, lambda _: ai.running)
         self.assertEqual(len(procs), 2)
 
