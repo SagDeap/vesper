@@ -1,6 +1,7 @@
 //! vesper-capture: ждёт входа в Genshin Impact, читает из трафика склад, персонажей и мору и пишет
-//! их в формате GOOD. Захват пассивный: помощник только слушает копию пакетов через встроенный в
-//! Windows PktMon и ничего не отправляет ни игре, ни серверу. Нужны права администратора.
+//! их в формате GOOD. С --watch не выходит, а пишет новый результат после каждого входа в мир.
+//! Захват пассивный: помощник только слушает копию пакетов через встроенный в Windows PktMon
+//! и ничего не отправляет ни игре, ни серверу. Нужны права администратора.
 //!
 //! Основа - Irminsul (github.com/konkers/irminsul) и auto-artifactarium, обе под MIT.
 //! Коды выхода - в session::Outcome, события - строки JSON (см. status.rs и vesper/capture.py).
@@ -10,6 +11,7 @@ mod logging;
 mod matchers;
 mod session;
 mod status;
+mod watch;
 
 #[cfg(windows)]
 mod rsc;
@@ -37,6 +39,8 @@ vesper-capture - импорт склада Genshin Impact для Vesper (нуж�
   --stop-file FILE   выйти, когда появится этот файл
   --parent-pid PID   выйти, когда закроется этот процесс
   --timeout SEC      сколько ждать входа в игру (по умолчанию 600)
+  --watch            не выходить после результата, а ловить каждый вход в мир
+                     (до stop-файла или закрытия Vesper, --timeout не действует)
   --disable-rsc      на время захвата выключить RSC на сетевой карте
 
 Запустите помощник, потом игру, и войдите в мир. Если игра уже запущена, выйдите
@@ -49,6 +53,7 @@ struct Args {
     stop_file: Option<PathBuf>,
     parent_pid: Option<u32>,
     timeout: Duration,
+    watch: bool,
     disable_rsc: bool,
 }
 
@@ -60,6 +65,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
         stop_file: None,
         parent_pid: None,
         timeout: Duration::from_secs(600),
+        watch: false,
         disable_rsc: false,
     };
     while let Some(arg) = it.next() {
@@ -74,6 +80,7 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
                 let secs: u64 = value()?.parse().map_err(|_| "--timeout: нужно число секунд")?;
                 args.timeout = Duration::from_secs(secs);
             }
+            "--watch" => args.watch = true,
             "--disable-rsc" => args.disable_rsc = true,
             "-h" | "--help" => return Err(String::new()),
             other => return Err(format!("непонятный аргумент: {other}")),
@@ -130,6 +137,40 @@ fn write_result(path: Option<&Path>, json: &[u8]) -> std::io::Result<()> {
     let tmp = path.with_extension("tmp");
     fs::write(&tmp, json)?;
     fs::rename(&tmp, path) // окно Vesper не должно увидеть недописанный файл
+}
+
+/// Пишет собранное в GOOD и возвращает событие done. Ошибка - текст для события error.
+fn save_result(
+    args: &Args,
+    db: &anime_game_data::AnimeGameData,
+    session: &session::Session,
+) -> Result<serde_json::Value, String> {
+    let good = export::export(
+        db,
+        session.items.as_deref().unwrap_or_default(),
+        session.avatars.as_deref().unwrap_or_default(),
+        session.mora,
+    );
+    let json = serde_json::to_vec(&good).map_err(|e| format!("не удалось собрать JSON: {e}"))?;
+    write_result(args.out.as_deref(), &json).map_err(|e| format!("не удалось записать результат: {e}"))?;
+    Ok(json!({
+        "event": "done",
+        "characters": good.characters.len(),
+        "weapons": good.weapons.len(),
+        "materials": good.materials.len(),
+        "mora": session.mora.is_some(),
+    }))
+}
+
+fn log_session(logger: &Logger, session: &session::Session) {
+    logger.info(&format!(
+        "пакетов: {}, входов: {}, команд: {}, потерь: {}, id команд: {:?}",
+        session.packets,
+        session.handshakes,
+        session.commands,
+        logging::packet_loss(),
+        session.command_ids
+    ));
 }
 
 #[cfg(not(windows))]
@@ -213,6 +254,7 @@ fn capture(
     use auto_artifactarium::GameSniffer;
 
     use crate::session::Session;
+    use crate::watch::Watch;
 
     let mut pktmon = match start_pktmon() {
         Ok(capture) => capture,
@@ -226,7 +268,9 @@ fn capture(
     status.emit(json!({"event": "capturing", "game_running": game_now}));
 
     let mut sniffer = GameSniffer::new().set_initial_keys(keys);
-    let mut session = Session::default();
+    let mut session = Session::default(); // разовый режим
+    let mut watch = args.watch.then(Watch::new);
+    let mut packets = 0u64;
     let parent = args.parent_pid.and_then(win::Parent::open);
     let started = Instant::now();
     let mut last_check = started;
@@ -246,15 +290,30 @@ fn capture(
                 game_seen |= running;
                 status.emit(json!({"event": if running { "game_started" } else { "game_closed" }}));
             }
-            if !loss_reported && logging::packet_loss() > 0 && session.packets > 0 {
+            if !loss_reported && logging::packet_loss() > 0 && packets > 0 {
                 loss_reported = true;
                 status.emit(json!({"event": "packet_loss", "count": logging::packet_loss()}));
             }
+            if let Some(watch) = watch.as_mut() {
+                for event in watch.tick(now, running, logging::packet_loss()) {
+                    status.emit(event);
+                }
+            }
         }
-        if session.is_complete(now) {
+        if let Some(watch) = watch.as_mut() {
+            if let Some(done) = watch.take_complete(now) {
+                log_session(logger, &done);
+                match save_result(args, db, &done) {
+                    Ok(mut event) => {
+                        event["n"] = json!(watch.captures());
+                        status.emit(event);
+                    }
+                    Err(message) => status.error(Outcome::Internal, &message), // слушаем дальше
+                }
+            }
+        } else if session.is_complete(now) {
             break Outcome::Done;
-        }
-        if now.duration_since(started) >= args.timeout {
+        } else if now.duration_since(started) >= args.timeout {
             break session.timeout_outcome(game_seen, logging::packet_loss());
         }
         match pktmon.next_packet_timeout(Duration::from_millis(200)) {
@@ -262,7 +321,12 @@ fn capture(
                 let frame = ethernet_frame(&packet.payload);
                 match catch_unwind(AssertUnwindSafe(|| sniffer.receive_packet(frame))) {
                     Ok(Some(game_packet)) => {
-                        for event in session.feed(game_packet, now) {
+                        packets += 1;
+                        let events = match watch.as_mut() {
+                            Some(watch) => watch.feed(game_packet, now),
+                            None => session.feed(game_packet, now),
+                        };
+                        for event in events {
                             status.emit(event);
                         }
                     }
@@ -282,14 +346,10 @@ fn capture(
     if let Err(e) = pktmon.unload() {
         logger.info(&format!("PktMon не выгрузился: {e}"));
     }
-    logger.info(&format!(
-        "пакетов: {}, входов: {}, команд: {}, потерь: {}, id команд: {:?}",
-        session.packets,
-        session.handshakes,
-        session.commands,
-        logging::packet_loss(),
-        session.command_ids
-    ));
+    match &watch {
+        Some(watch) => logger.info(&format!("результатов: {}, потерь: {}", watch.captures(), logging::packet_loss())),
+        None => log_session(logger, &session),
+    }
 
     if outcome != Outcome::Done {
         if outcome == Outcome::Cancelled {
@@ -297,31 +357,16 @@ fn capture(
         }
         return outcome;
     }
-    let good = export::export(
-        db,
-        session.items.as_deref().unwrap_or_default(),
-        session.avatars.as_deref().unwrap_or_default(),
-        session.mora,
-    );
-    let json = match serde_json::to_vec(&good) {
-        Ok(json) => json,
-        Err(e) => {
-            status.error(Outcome::Internal, &format!("не удалось собрать JSON: {e}"));
-            return Outcome::Internal;
+    match save_result(args, db, &session) {
+        Ok(event) => {
+            status.emit(event);
+            Outcome::Done
         }
-    };
-    if let Err(e) = write_result(args.out.as_deref(), &json) {
-        status.error(Outcome::Internal, &format!("не удалось записать результат: {e}"));
-        return Outcome::Internal;
+        Err(message) => {
+            status.error(Outcome::Internal, &message);
+            Outcome::Internal
+        }
     }
-    status.emit(json!({
-        "event": "done",
-        "characters": good.characters.len(),
-        "weapons": good.weapons.len(),
-        "materials": good.materials.len(),
-        "mora": session.mora.is_some(),
-    }));
-    Outcome::Done
 }
 
 #[cfg(test)]
@@ -338,7 +383,9 @@ mod tests {
         assert_eq!(a.out.unwrap(), PathBuf::from("r.json"));
         assert_eq!(a.timeout, Duration::from_secs(30));
         assert!(a.disable_rsc);
+        assert!(!a.watch);
         assert_eq!(a.parent_pid, Some(42));
+        assert!(parse(&["--watch", "--out", "r.json"]).unwrap().watch);
         assert!(parse(&["--timeout"]).is_err());
         assert!(parse(&["--what"]).is_err());
     }

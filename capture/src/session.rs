@@ -153,12 +153,14 @@ impl Session {
     }
 }
 
+/// Поддельные команды игры для тестов: склад и персонажи в том же виде, что присылает сервер.
 #[cfg(test)]
-mod tests {
-    use super::*;
+pub(crate) mod fixtures {
+    use auto_artifactarium::GameCommand;
+    use auto_artifactarium::r#gen::protos::{AvatarInfo, Item};
     use protobuf::Message;
 
-    fn command(id: u16, body: Vec<u8>) -> GameCommand {
+    pub fn command(id: u16, body: Vec<u8>) -> GameCommand {
         let header = vec![0x08, 0x01]; // PacketHead { packet_id: 1 }
         let mut proto_data = header.clone();
         proto_data.extend_from_slice(&body);
@@ -176,7 +178,7 @@ mod tests {
         out.extend_from_slice(bytes);
     }
 
-    fn store(count: u32) -> Vec<u8> {
+    pub fn store(count: u32) -> Vec<u8> {
         use auto_artifactarium::r#gen::protos::Material;
         let mut body = Vec::new();
         for i in 0..count {
@@ -191,7 +193,7 @@ mod tests {
         body
     }
 
-    fn avatars(count: u32) -> Vec<u8> {
+    pub fn avatars(count: u32) -> Vec<u8> {
         use auto_artifactarium::r#gen::protos::PropValue;
         let mut body = Vec::new();
         for i in 0..count {
@@ -206,6 +208,12 @@ mod tests {
         }
         body
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fixtures::{avatars, command, store};
+    use super::*;
 
     #[test]
     fn completes_after_items_avatars_and_settle() {
