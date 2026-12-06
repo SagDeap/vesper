@@ -77,12 +77,24 @@ begin
     SetWindowLong(WizardForm.Handle, GWL_EXSTYLE, GetWindowLong(WizardForm.Handle, GWL_EXSTYLE) and not WS_EX_LAYERED);
 end;
 
+// Таймер останавливаем, как только окно мастера закрывается: иначе он может сработать уже без окна
+procedure StopMotion;
+begin
+  if MotionTimer <> 0 then
+    KillTimer(0, MotionTimer);
+  MotionTimer := 0;
+  Transition := False;
+  if Overlay <> nil then
+    ShowWindow(Overlay.Handle, SW_HIDE);
+end;
+
 // Перед перезапуском на другом языке или в другом режиме: окно плавно гаснет, потом закрывается
 procedure FadeOutWindow;
 var
   Start: DWORD;
   T: Integer;
 begin
+  StopMotion;
   if not Animate then
     Exit;
   SetLayered(True);
@@ -323,16 +335,6 @@ begin
   MotionTimer := SetTimer(0, 0, 15, CreateCallback(@MotionTick));
 end;
 
-procedure StopMotion;
-begin
-  if MotionTimer <> 0 then
-    KillTimer(0, MotionTimer);
-  MotionTimer := 0;
-  Transition := False;
-  if Overlay <> nil then
-    ShowWindow(Overlay.Handle, SW_HIDE);
-end;
-
 <event('InitializeWizard')>
 procedure MotionInitializeWizard;
 begin
@@ -350,6 +352,14 @@ begin
   end;
   if CurPageID = wpInstalling then
     SlideShownAt := GetTickCount;
+end;
+
+<event('NextButtonClick')>
+function MotionNextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if CurPageID = wpFinished then
+    StopMotion;  // «Готово»: окно сейчас закроется
 end;
 
 <event('DeinitializeSetup')>
