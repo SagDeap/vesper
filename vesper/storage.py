@@ -81,7 +81,7 @@ class UserState:
             resin_now=int(d.get("resin_now", 0)),
             condensed_resin=int(d.get("condensed_resin", 0)),
             fragile_resin=int(d.get("fragile_resin", 0)),
-            language=str(d.get("language", "ru")),  # сохранения до 1.3 - из русской версии, её и оставляем
+            language=str(d.get("language", "ru")),  # сохранения до 2.0 - из русской версии, её и оставляем
             show_leaks=bool(d.get("show_leaks", False)),
             auto_import=bool(d.get("auto_import", False)),
         )

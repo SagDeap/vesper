@@ -156,7 +156,7 @@ class LanguageTest(unittest.TestCase):
 
     def test_state(self):
         self.assertEqual(UserState.from_json(UserState(language=EN).to_json()).language, EN)
-        # сохранения до 1.3 - из русской версии: язык системы им не навязываем
+        # сохранения до 2.0 - из русской версии: язык системы им не навязываем
         self.assertEqual(UserState.from_json({"version": 1, "plan": []}).language, RU)
         self.assertEqual(UserState().language, "")
 
