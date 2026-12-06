@@ -23,13 +23,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import __version__, app_update, i18n, updater
+from .. import __version__, app_update, auto_import, capture, i18n, updater
 from ..allocate import allocate
+from ..auto_import import STARTING, WatchStatus
 from ..gamedata import GameData
+from ..good_import import apply_good, parse_good
 from ..i18n import N_, tr
 from ..storage import UserState, requirements_for, resolve_entry, save_state
 from .icons import IconStore, svg_icon, svg_pixmap
 from .app_update_dialog import AppUpdateDialog, UpdateChecker
+from .auto_import import AutoImportPanel, Toast
 from .icon_download import IconDownloadDialog
 from .import_dialog import ImportDialog
 from .inventory_tab import InventoryTab
@@ -71,6 +74,12 @@ class MainWindow(QMainWindow):
         self._styled = False
         self._beta_worker: BetaWorker | None = None
         self._update_checker: UpdateChecker | None = None
+        helper = capture.find_helper() if capture.helper_available() else None
+        self.auto_import = auto_import.AutoImport(helper)
+        self._auto_result: dict | None = None  # пришёл, пока был открыт диалог
+        self._auto_timer = QTimer(self, interval=1000)
+        self._auto_timer.timeout.connect(self._poll_auto_import)
+        self.toast = Toast(self)
 
         self._recalc_timer = QTimer(self, singleShot=True, interval=120)
         self._recalc_timer.timeout.connect(self.recalc)
@@ -142,6 +151,12 @@ class MainWindow(QMainWindow):
         self.allow_craft.setToolTip(tr("Если старших материалов не хватает, крафтить их из младших"))
         self.allow_craft.toggled.connect(self._on_craft_toggled)
         lay.addWidget(self.allow_craft)
+        lay.addSpacing(8)
+        self.auto_panel = AutoImportPanel(self.state.auto_import, self.auto_import.helper is not None)
+        self.auto_panel.toggled.connect(self._on_auto_import_toggled)
+        self.auto_panel.retry.connect(self._start_auto_import)
+        lay.addWidget(self.auto_panel)
+        self._render_auto_import()
         lay.addSpacing(10)
 
         update = button(tr("Обновить базу"), "", svg_icon("refresh", TEXT, 16))
@@ -262,7 +277,7 @@ class MainWindow(QMainWindow):
         self.save()
 
     def open_import(self):
-        dlg = ImportDialog(self, self.gd, self.state)
+        dlg = ImportDialog(self, self.gd, self.state, auto_import_active=self.auto_import.active)
         if dlg.exec():
             self.plan.rebuild()
             self.inventory.reload_values()
@@ -280,6 +295,8 @@ class MainWindow(QMainWindow):
             self._styled = True
             style_window(self)
             QTimer.singleShot(1500, self._auto_update_beta)
+            if self.state.auto_import and self.auto_import.helper is not None:
+                QTimer.singleShot(800, self._start_auto_import)  # UAC - когда окно уже на экране
             if not self.state.onboarded:
                 QTimer.singleShot(250, self._first_run)
             if app_update.install_kind() or app_update.LATEST_URL != app_update.DEFAULT_URL:
@@ -357,6 +374,56 @@ class MainWindow(QMainWindow):
             return
         self.close()
 
+    # --- автоимпорт из игры
+
+    def _on_auto_import_toggled(self, on: bool):
+        self.state.auto_import = on
+        self._on_changed()
+        if on:
+            self._start_auto_import()
+        else:
+            self.auto_import.stop()
+            self._render_auto_import()
+
+    def _start_auto_import(self):
+        if not self.state.auto_import or self.auto_import.running:
+            return
+        self.auto_panel.show_status(WatchStatus(STARTING, tr("запрашиваю права…")), None)
+        QApplication.processEvents()  # пока открыт UAC, окно не перерисуется
+        self.auto_import.start(int(self.winId()))
+        self._auto_timer.start()
+        self._render_auto_import()
+
+    def _poll_auto_import(self):
+        result = self.auto_import.poll(int(self.winId()))
+        if result is not None:
+            self._auto_result = result
+        if self._auto_result is not None and QApplication.activeModalWidget() is None:
+            result, self._auto_result = self._auto_result, None  # под открытым диалогом не трогаем
+            self._apply_auto_import(result)
+        self._render_auto_import()
+        if self.auto_import.idle and self._auto_result is None:
+            self._auto_timer.stop()
+
+    def _apply_auto_import(self, result: dict):
+        """Как ручной импорт с настройками по умолчанию: склад целиком, уровни и таланты целей плана."""
+        try:
+            imp = parse_good(self.gd, result)
+        except ValueError:
+            return
+        before, progress = dict(self.state.inventory), auto_import.plan_progress(self.state)
+        apply_good(self.gd, self.state, imp)
+        changes = auto_import.summarize(self.gd, before, progress, self.state)
+        if not changes:
+            return
+        self.plan.rebuild()
+        self.inventory.reload_values()
+        self._on_changed()
+        self.toast.show_message(tr("Обновлено из игры:"), changes)
+
+    def _render_auto_import(self):
+        self.auto_panel.show_status(self.auto_import.status(), self.auto_import.updated_at)
+
     # --- тихое обновление беты при запуске
 
     def _auto_update_beta(self):
@@ -423,6 +490,9 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         self._save_timer.stop()
         self.save()
+        if not self.auto_import.idle:
+            self.hide()  # помощник выходит пару секунд (возвращает RSC), окно ждать не должно
+            self.auto_import.shutdown()
         if self._beta_worker and self._beta_worker.isRunning():
             self._beta_worker.wait(5000)
         stop_workers()

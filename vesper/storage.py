@@ -48,6 +48,7 @@ class UserState:
     fragile_resin: int = 0
     language: str = ""  # "ru" или "en"; пусто - ещё не выбран, возьмётся из языка системы
     show_leaks: bool = False  # вкладка «События»: показывать бету и сборки из утечек
+    auto_import: bool = False  # помощник захвата слушает игру, пока открыт Vesper
 
     def to_json(self) -> dict:
         return {
@@ -62,6 +63,7 @@ class UserState:
             "condensed_resin": self.condensed_resin,
             "fragile_resin": self.fragile_resin,
             "show_leaks": self.show_leaks,
+            "auto_import": self.auto_import,
             "inventory": {str(k): v for k, v in sorted(self.inventory.items()) if v},
             "plan": [asdict(e) for e in self.plan],
         }
@@ -81,6 +83,7 @@ class UserState:
             fragile_resin=int(d.get("fragile_resin", 0)),
             language=str(d.get("language", "ru")),  # сохранения до 1.2 - из русской версии, её и оставляем
             show_leaks=bool(d.get("show_leaks", False)),
+            auto_import=bool(d.get("auto_import", False)),
         )
 
     def entry(self, uid: str | None) -> PlanEntry | None:

@@ -119,8 +119,24 @@ your inventory, character levels and talents, weapons and Mora by itself.
 How it works: a small helper uses PktMon, which is built into Windows, to get a copy of the game's network
 packets and decrypts them the same way [Irminsul](https://github.com/konkers/irminsul) does; it is built on
 Irminsul's code. The capture is passive: the helper sends nothing to the game or the server and doesn't touch
-the game's memory. It exits on its own as soon as it has the data. It is still a third-party tool that reads
-the game's traffic, so it's up to you whether to use it.
+the game's memory. It exits on its own as soon as it has the data (unless auto-import is on). It is still
+a third-party tool that reads the game's traffic, so it's up to you whether to use it.
+
+### Auto-import
+
+To skip the import window every time, turn on "Auto-import from game" in the sidebar. While Vesper is open,
+the helper listens to the game in the background, and every time you enter the world your inventory and the
+levels, ascensions and talents of goals in the plan update on their own, just like after a manual import.
+A notice at the bottom of the window shows what changed, and the line under the toggle shows what the helper
+is doing right now.
+
+- Windows asks for administrator rights once per Vesper launch, so open Vesper before you log into the game.
+  If the game is already in the world, the line under the toggle will ask you to log in again.
+- The game only sends this data when you enter the world. While you play, Vesper changes nothing, and what
+  you farmed comes in on your next login.
+- Entering the world replaces the whole inventory, like a manual import, so manual edits between logins
+  are lost.
+- Close Vesper or turn off the toggle, and the helper exits too and restores RSC.
 
 If it doesn't work:
 
