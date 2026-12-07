@@ -9,13 +9,16 @@ from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 from .. import timeline
 from ..allocate import EntryAllocation
 from ..calc import Requirements
-from ..gamedata import CHARACTER_EXP_ITEMS, MORA, WEAPON_EXP_ITEMS, Character, GameData, Weapon
+from ..enemies import farm_enemies
+from ..gamedata import CHARACTER_EXP_ITEMS, MORA, WEAPON_EXP_ITEMS, Character, Enemy, GameData, Weapon
 from ..i18n import N_, plural, tr
 from ..readiness import Readiness
 from ..storage import PlanEntry, UserState
 from .icons import IconStore
 from .theme import BLUE, ELEMENT_COLORS, GREEN, MUTED, ORANGE, RED, fmt_int, fmt_short
-from .widgets import MaterialChip, label
+from .widgets import IconStrip, MaterialChip, label
+
+MEMBERS_SHOWN = 8  # сколько разновидностей врага перечислять в подсказке
 
 MONTHS = (N_("янв"), N_("фев"), N_("мар"), N_("апр"), N_("мая"), N_("июн"), N_("июл"), N_("авг"), N_("сен"),
           N_("окт"), N_("ноя"), N_("дек"))
@@ -77,13 +80,36 @@ def coverage(alloc: EntryAllocation | None) -> float:
     return sum(parts) / len(parts) if parts else 1.0
 
 
-def material_tooltip(gd: GameData, mid: int) -> str:
+def enemy_title(e: Enemy) -> str:
+    return e.name + (" · " + tr("элитный враг") if e.elite else "")
+
+
+def enemy_tooltip(e: Enemy) -> str:
+    tip = enemy_title(e) + (f"\n{e.family}" if e.family else "")
+    kinds = [m for m in e.members if m != e.name]
+    if kinds:
+        shown = MEMBERS_SHOWN if len(kinds) > MEMBERS_SHOWN + 1 else len(kinds)
+        tip += "\n\n" + tr("Разновидности:") + "\n• " + "\n• ".join(kinds[:shown])
+        if len(kinds) > shown:
+            tip += "\n" + tr("и ещё {n}", n=len(kinds) - shown)
+    return tip
+
+
+def enemy_strip(icons: IconStore, enemies: list[Enemy], limit: int = 3) -> QWidget:
+    """С кого фармить: иконки первых врагов с именами, остальные - числом «+2» (полный список в подсказке)."""
+    return IconStrip(icons, [(e.icon, 0, e.name, enemy_tooltip(e)) for e in enemies], limit)
+
+
+def material_tooltip(gd: GameData, mid: int, enemies: bool = False) -> str:
+    """Название и где добыть. enemies - ещё и с кого фармить (для материалов с обычных врагов и элиток)."""
     mat = gd.material(mid)
     tip = mat.name if mat.name == mat.name_en else f"{mat.name}\n{mat.name_en}"
     if mat.beta:
         tip += "\n" + tr("(бета)")
     if mat.weekdays:
         tip += "\n" + tr("Подземелье: {days}", days=mat.weekdays)
+    if enemies and (found := farm_enemies(gd, mid)):
+        tip += "\n\n" + tr("С кого фармить:") + "".join("\n• " + enemy_title(e) for e in found)
     if mat.sources:
         tip += "\n\n" + tr("Где добыть:") + "\n• " + "\n• ".join(mat.sources)
     return tip

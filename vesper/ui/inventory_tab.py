@@ -22,7 +22,7 @@ class InventoryCell(QFrame):
         self.mat = mat
         self.setObjectName("chip")
         self.setFixedWidth(150 if mat.id == MORA else 116)
-        self.setToolTip(material_tooltip(gd, mat.id))
+        self.setToolTip(material_tooltip(gd, mat.id, enemies=True))
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(8, 10, 8, 8)

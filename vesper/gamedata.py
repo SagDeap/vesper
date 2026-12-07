@@ -49,8 +49,8 @@ WEAPON_EN = {
     "WEAPON_BOW": "Bow",
     "WEAPON_CATALYST": "Catalyst",
 }
-# Формат released.json: 2 - добавлены английские таланты, источники добычи и тип оружия
-RELEASED_SCHEMA = 2
+# Формат released.json: 2 - добавлены английские таланты, источники добычи и тип оружия; 3 - враги и их дроп
+RELEASED_SCHEMA = 3
 
 Cost = tuple[tuple[int, int], ...]
 
@@ -98,6 +98,25 @@ class Boss:
     name_en: str
     weekly: bool
     drops: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class Enemy:
+    """Обычный враг или элитка - запись архива: разновидности (хиличурл-боец, гренадёр…) роняют одно и то же."""
+    key: str
+    name: str  # на языке интерфейса, как и family и members
+    name_en: str
+    icon: str
+    elite: bool
+    family: str  # раздел архива: «Хиличурлы», «Автоматоны»…
+    drops: tuple[tuple[int, float], ...]  # (материал, сколько в среднем за победу; 0 - неизвестно)
+    members: tuple[str, ...] = ()
+
+    def drops_item(self, mid: int) -> bool:
+        return any(m == mid for m, _ in self.drops)
+
+    def rate(self, mid: int) -> float:
+        return next((n for m, n in self.drops if m == mid), 0.0)
 
 
 @dataclass(frozen=True)
@@ -268,6 +287,16 @@ class GameData:
                 name = b["name_en"] if en else b["name"]
                 self.bosses.setdefault(key, Boss(key, name, b["name_en"], b["weekly"], tuple(b["drops"])))
 
+        self.enemies: dict[str, Enemy] = {}
+        for source in (released, beta):
+            for key, e in source.get("enemies", {}).items():
+                self.enemies.setdefault(key, Enemy(
+                    key, e["name_en"] if en else e["name"], e["name_en"], e.get("icon", ""), e.get("elite", False),
+                    e.get("family_en", "") if en else e.get("family", ""),
+                    tuple((int(mid), float(n)) for mid, n in e["drops"]),
+                    tuple(e.get("members_en" if en else "members", ())),
+                ))
+
         self.crafts: dict[int, Craft] = {}
         for source in (released, beta):
             for dst, r in source.get("crafts", {}).items():
@@ -322,6 +351,15 @@ class GameData:
     def boss_of(self) -> dict[int, Boss]:
         """Материал босса -> босс, который его роняет."""
         return {mid: b for b in self.bosses.values() for mid in b.drops}
+
+    @cached_property
+    def enemies_of(self) -> dict[int, tuple[Enemy, ...]]:
+        """Материал -> враги, которые его роняют (без порядка; лучших первыми ставит enemies.farm_enemies)."""
+        found: dict[int, list[Enemy]] = {}
+        for e in self.enemies.values():
+            for mid, _ in e.drops:
+                found.setdefault(mid, []).append(e)
+        return {mid: tuple(lst) for mid, lst in found.items()}
 
     @cached_property
     def _upgrades(self) -> dict[int, int]:

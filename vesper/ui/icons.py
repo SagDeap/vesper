@@ -18,8 +18,17 @@ SOURCES = (
     "https://enka.network/ui/{}.png",
     "https://static.nanoka.cc/assets/gi/{}.webp",
 )
+# Враги у yatta лежат в своей папке, у enka их нет
+MONSTER_SOURCES = (
+    "https://gi.yatta.moe/assets/UI/monster/{}.png",
+    "https://static.nanoka.cc/assets/gi/{}.webp",
+)
 
 PixmapCallback = Callable[[QPixmap], None]
+
+
+def sources_for(name: str) -> tuple[str, ...]:
+    return MONSTER_SOURCES if name.startswith("UI_MonsterIcon_") else SOURCES
 
 
 def _safe_call(cb: PixmapCallback, pm: QPixmap) -> None:
@@ -85,7 +94,7 @@ class IconStore(QObject):
             self._fetch(name, 0)
 
     def _fetch(self, name: str, source: int) -> None:
-        req = QNetworkRequest(QUrl(SOURCES[source].format(name)))
+        req = QNetworkRequest(QUrl(sources_for(name)[source].format(name)))
         req.setHeader(QNetworkRequest.KnownHeaders.UserAgentHeader, "Mozilla/5.0 (vesper)")
         req.setTransferTimeout(20000)
         reply = self._nam.get(req)
@@ -108,7 +117,7 @@ class IconStore(QObject):
             for cb in waiters:
                 _safe_call(cb, pm)
             self._notify_done(name, True)
-        elif source + 1 < len(SOURCES):
+        elif source + 1 < len(sources_for(name)):
             self._fetch(name, source + 1)
         else:
             self._failed.add(name)

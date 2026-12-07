@@ -15,10 +15,22 @@ from PySide6.QtWidgets import (
 )
 
 from ..allocate import AllocationResult, CraftStep, EntryAllocation
+from ..enemies import enemy_names, farm_enemies
 from ..gamedata import GameData
 from ..i18n import tr
 from ..storage import UserState, requirements_for
-from .common import build_chips, coverage, entry_object, entry_summary, exp_in_items, exp_item, exp_title, material_tooltip, page_header
+from .common import (
+    build_chips,
+    coverage,
+    enemy_strip,
+    entry_object,
+    entry_summary,
+    exp_in_items,
+    exp_item,
+    exp_title,
+    material_tooltip,
+    page_header,
+)
 from .icons import IconStore, svg_icon
 from .theme import ACCENT, GREEN, MUTED, RED, TEXT, fmt_int
 from .widgets import Badge, ElidedLabel, FlowLayout, IconLabel, ProgressBar, Segmented, button, card, clear_layout, label
@@ -141,7 +153,7 @@ class ResultTab(QWidget):
             + ("" if self.state.allow_craft else " " + tr("(алхимия выключена)")),
         )
 
-    def _row(self, layout: QVBoxLayout, mid: int, title: str, subtitle: str, value: str, value_color: str,
+    def _row(self, layout: QVBoxLayout, mid: int, title: str, subtitle: str | QWidget, value: str, value_color: str,
              tooltip: str = "", icon_name: str | None = None, rarity: int | None = None) -> None:
         mat = self.gd.material(mid)
         row = QFrame()
@@ -157,7 +169,9 @@ class ResultTab(QWidget):
         t = ElidedLabel(title)
         t.setStyleSheet("font-weight: 600;")
         texts.addWidget(t)
-        if subtitle:
+        if isinstance(subtitle, QWidget):
+            texts.addWidget(subtitle)
+        elif subtitle:
             texts.addWidget(ElidedLabel(subtitle, "faint"))
         h.addLayout(texts, 1)
         v = label(value)
@@ -297,9 +311,14 @@ class ResultTab(QWidget):
         for mid in sorted(result.missing, key=lambda m: self.gd.material(m).sort_key):
             mat = self.gd.material(mid)
             n = result.missing[mid]
-            sub = mat.weekdays or (mat.sources[0] if mat.sources else (tr("бета") if mat.beta else ""))
-            self._row(lay, mid, mat.name, sub, fmt_int(n), RED)
-            lines.append(f"{mat.name}: {fmt_int(n)}" + (f" ({mat.weekdays})" if mat.weekdays else ""))
+            enemies = farm_enemies(self.gd, mid)
+            if enemies:  # с кого фармить - вместо голого текста источника
+                sub = enemy_strip(self.icons, enemies)
+            else:
+                sub = mat.weekdays or (mat.sources[0] if mat.sources else (tr("бета") if mat.beta else ""))
+            self._row(lay, mid, mat.name, sub, fmt_int(n), RED, material_tooltip(self.gd, mid, enemies=True))
+            where = mat.weekdays or enemy_names(enemies)
+            lines.append(f"{mat.name}: {fmt_int(n)}" + (f" ({where})" if where else ""))
         if not lines:
             lay.addWidget(label(tr("Всего хватает!") if result.entries else "-", "muted"))
         lay.addStretch(1)

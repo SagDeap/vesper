@@ -3,7 +3,7 @@
 Три источника:
 
 * **genshin-db** (npm, https://github.com/theBowja/genshin-db) - вышедший контент на русском
-  и английском: стоимость возвышения и талантов, рецепты алхимии, источники добычи.
+  и английском: стоимость возвышения и талантов, рецепты алхимии, источники добычи, враги и их дроп.
   Названия, таланты и источники хранятся на обоих языках (name/name_en и т.п.), язык выбирает GameData.
   Сохраняется в data/released.json; качается только если на npm вышла новая версия.
 * **nanoka.cc** (бывший hakush.in) - данные последней беты: ещё не вышедшие персонажи,
@@ -312,6 +312,7 @@ def build_released(raw: dict, pkg: dict) -> dict:
 
     domains = build_domains(en, ru)
     bosses = build_bosses(en, ru, materials)
+    enemies = build_enemies(en, ru, images.get("enemies", {}), materials)
 
     # типичная мора за крафт по (группа, редкость результата) - для новых материалов из беты
     mora_votes: dict[str, Counter] = defaultdict(Counter)
@@ -332,6 +333,7 @@ def build_released(raw: dict, pkg: dict) -> dict:
         "craft_mora": craft_mora,
         "domains": domains,
         "bosses": bosses,
+        "enemies": enemies,
         "characters": characters,
         "weapons": weapons,
     }
@@ -390,6 +392,61 @@ def build_bosses(en: dict, ru: dict, materials: dict) -> dict:
             "drops": drops,
         }
     return dict(sorted(bosses.items()))
+
+
+def _dropped_by(source: str) -> str:
+    """«Dropped by Lv. 40+ Tenebrous Mimiflora» -> «tenebrousmimiflora»."""
+    return slug(re.sub(r"^Dropped by (Lv\. \d+\+ )?", "", source))
+
+
+def build_enemies(en: dict, ru: dict, icons: dict, materials: dict) -> dict:
+    """Обычные враги и элитки, с которых падают материалы 112xxx. Одна запись на запись архива: разновидности
+    (хиличурл-боец, гренадёр…) роняют одно и то же. drops - сколько в среднем за победу (rewardPreview)."""
+    enemies_ru = {e["id"]: e for e in ru["enemies"].values()}
+    enemies: dict[str, dict] = {}
+
+    def add(key: str, e: dict, drops: dict[int, float]) -> None:
+        e_ru = enemies_ru.get(e["id"], {})
+        inv, inv_ru = e.get("investigation") or {}, e_ru.get("investigation") or {}
+        name_en = inv.get("name") or e["name"]
+        img = icons.get(key, {})
+        icon = (img.get("filename_investigationIcon") if inv else "") or img.get("filename_icon", "")
+        entry = enemies.setdefault(slug(name_en), {
+            "name": inv_ru.get("name") or e_ru.get("name") or name_en,
+            "name_en": name_en,
+            "icon": icon,
+            # раздел архива («Элитные враги») точнее enemyType: маги Бездны там элитные, а enemyType у них COMMON
+            "elite": (inv.get("categoryType") or e.get("enemyType", "")).lower() == "elite",
+            "family": e_ru.get("categoryText") or e.get("categoryText", ""),
+            "family_en": e.get("categoryText", ""),
+            "ids": [], "members": [], "members_en": [], "drops": {},
+        })
+        entry["icon"] = entry["icon"] or icon
+        if e["id"] not in entry["ids"]:
+            entry["ids"].append(e["id"])
+            entry["members"].append(e_ru.get("name") or e["name"])
+            entry["members_en"].append(e["name"])
+        for mid, n in drops.items():
+            entry["drops"][mid] = max(n, entry["drops"].get(mid, 0))
+
+    for key, e in en["enemies"].items():
+        drops = {r["id"]: r.get("count") or 0 for r in e.get("rewardPreview", []) if r["id"] // 1000 == 112}
+        if drops:
+            add(key, e, drops)
+
+    # у кого-то genshin-db не знает наград (мимифлора): ищем по «Dropped by …» в источниках материала
+    dropped = {mid for entry in enemies.values() for mid in entry["drops"]}
+    by_name = {slug(e["name"]): key for key, e in en["enemies"].items()}
+    for mid, m in materials.items():
+        if int(mid) // 1000 != 112 or int(mid) in dropped:
+            continue
+        for source in m.get("sources_en", []):
+            if (key := by_name.get(_dropped_by(source))) is not None:
+                add(key, en["enemies"][key], {int(mid): 0})
+
+    for entry in enemies.values():
+        entry["drops"] = [[mid, n] for mid, n in sorted(entry["drops"].items())]
+    return dict(sorted(enemies.items()))
 
 
 def update_released(progress: Progress, force: bool = False) -> dict:

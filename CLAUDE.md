@@ -64,8 +64,12 @@ cd capture && cargo test --release --locked      # тесты помощника
 
 ## Устройство
 
-- `vesper/gamedata.py` - модель данных (Material, Character, Weapon), `GameData.load()` сливает
+- `vesper/gamedata.py` - модель данных (Material, Character, Weapon, Enemy), `GameData.load()` сливает
   `released.json` и `beta.json` (релиз важнее по id). Константы опыта: `CHARACTER_EXP_ITEMS`, `WEAPON_EXP_ITEMS`, мора = id 202.
+  `enemies_of` - материал -> враги, которые его роняют.
+- `vesper/enemies.py` - «где фармить» материалы с обычных врагов и элиток: `farm_enemies` ставит первыми тех,
+  кто роняет нужную ступень, для кого это основной дроп (маски - хиличурлы, а не митачурлы) и у кого больше падает
+  (`drop_rate`, младшие ступени через крафт). Смолу не трогает: обычные враги её не тратят.
 - `vesper/calc.py` - сколько нужно на уровни, возвышения, таланты. `LEVEL_CAPS`, `TALENT_CAPS`.
 - `vesper/allocate.py` - распределение склада: сначала прямой запас, потом рекурсивный крафт с младших ступеней,
   книги опыта как пул опыта, мора последней (включая мору на крафт).
@@ -74,6 +78,9 @@ cd capture && cargo test --release --locked      # тесты помощника
 - `vesper/updater.py` - сборка базы: genshin-db (tarball прямо с registry.npmjs.org) и бета с static.nanoka.cc.
   Русские имена для беты `localize_beta` берёт по id с gi.yatta.moe (там только вышедшее, зато раньше genshin-db)
   и копит в `data/beta_names_ru.json` рядом с beta.json. Ручной `BETA_NAMES_RU` (по английскому имени) главнее.
+  Враги (`build_enemies`) - из `rewardPreview` genshin-db: материалы 112xxx и сколько их в среднем падает за победу,
+  одна запись на запись архива (`investigation`: хиличурл, маг Бездны), разновидности в `members`. Если наград
+  у врага нет (мимифлора), враг ищется по «Dropped by …» в источниках материала.
 - `vesper/good_import.py` - импорт GOOD. Ключи сравниваются через `good_slug` (совместим с `to_good_key` в Irminsul).
   Мора сохраняется, если её нет в экспорте.
 - `vesper/capture.py` + `capture/` - встроенный импорт из игры. Помощник на Rust (основа Irminsul и
@@ -177,10 +184,11 @@ cd capture && cargo test --release --locked      # тесты помощника
 
 - Опыт: персонажу 1 → 90 нужно 8 362 650, оружию 5★ 1 → 90 - 9 064 450 (таблицы из AnimeGameData).
   Мора за опыт: персонаж exp/5, оружие exp/10.
-- Иконки качаются лениво в `cache/icons` (gi.yatta.moe, потом enka.network, потом nanoka.cc), всего около 1200 штук и 25 МБ.
+- Иконки качаются лениво в `cache/icons` (gi.yatta.moe, потом enka.network, потом nanoka.cc), всего около 1250 штук и 27 МБ.
+  Враги (`UI_MonsterIcon_*`) у yatta лежат в `/assets/UI/monster/`, у enka их нет: свой список `MONSTER_SOURCES`.
 - Бета обновляется сама раз в сутки после запуска (`MainWindow._auto_update_beta`).
 - В `released.json` оба языка: `name`/`name_en`, `talent_names`/`talent_names_en`, `sources`/`sources_en`,
-  `weapon`/`weapon_en`. Формат - `RELEASED_SCHEMA` в `gamedata.py`: добавил поле - подними его, тогда «Обновить
+  `weapon`/`weapon_en`, у врагов `family`/`family_en` и `members`/`members_en`. Формат - `RELEASED_SCHEMA` в `gamedata.py`: добавил поле - подними его, тогда «Обновить
   базу» перекачает старую базу, а `GameData.load` предпочтёт вшитую, если обновлённая старого формата.
 
 ## Релиз (для мейнтейнеров)

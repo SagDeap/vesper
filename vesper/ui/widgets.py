@@ -150,6 +150,68 @@ class ElidedLabel(QLabel):
         super().setText(self.fontMetrics().elidedText(self._full, Qt.TextElideMode.ElideRight, self.width()))
 
 
+class IconStrip(QWidget):
+    """Ряд «иконка + подпись» в одну строку. Что не влезает целиком, уходит в «+N»; первый пункт
+    виден всегда, при нехватке места его подпись обрезается многоточием."""
+
+    GAP = 10  # между пунктами
+    PAD = 5  # между иконкой и подписью
+
+    def __init__(self, icons: IconStore, items: list[tuple[str, int, str, str]], limit: int = 3, size: int = 20):
+        """items - (иконка, редкость для фона, подпись, подсказка)."""
+        super().__init__()
+        self._size = size
+        self._total = len(items)
+        self._items: list[tuple[IconLabel, ElidedLabel]] = []
+        for icon, rarity, text, tip in items[:limit]:
+            pic = IconLabel(icons, size, self)
+            pic.set_icon(icon, rarity)
+            name = ElidedLabel(text, "faint")
+            name.setParent(self)
+            name.setMinimumWidth(0)
+            for w in (pic, name):
+                w.setToolTip(tip)
+            self._items.append((pic, name))
+        self._more = label("", "faint")
+        self._more.setParent(self)
+        self.setFixedHeight(size + 2)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._place()
+
+    def showEvent(self, event):  # подписи узнают свой шрифт только после стиля
+        super().showEvent(event)
+        self._place()
+
+    def _text_width(self, lbl: QLabel, text: str) -> int:
+        return lbl.fontMetrics().horizontalAdvance(text) + 2
+
+    def _place(self):
+        self.ensurePolished()
+        width, h, x = self.width(), self.height(), 0
+        shown = 0
+        for i, (pic, name) in enumerate(self._items):
+            rest = self._total - i - 1
+            reserve = self.GAP + self._text_width(self._more, f"+{rest}") if rest else 0
+            text_w = self._text_width(name, name.full_text())
+            if i and x + self._size + self.PAD + text_w + reserve > width:
+                break
+            text_w = max(0, min(text_w, width - x - self._size - self.PAD - reserve))
+            pic.setGeometry(x, (h - self._size) // 2, self._size, self._size)
+            name.setGeometry(x + self._size + self.PAD, 0, text_w, h)
+            x += self._size + self.PAD + text_w + self.GAP
+            shown += 1
+        for i, (pic, name) in enumerate(self._items):
+            pic.setVisible(i < shown)
+            name.setVisible(i < shown)
+        rest = self._total - shown
+        self._more.setText(f"+{rest}")
+        self._more.setGeometry(x, 0, self._text_width(self._more, f"+{rest}"), h)
+        self._more.setVisible(rest > 0)
+
+
 def card(margins: int = 18, spacing: int = 12) -> tuple[QFrame, QVBoxLayout]:
     frame = QFrame()
     frame.setObjectName("card")
