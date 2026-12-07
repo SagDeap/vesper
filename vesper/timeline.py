@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .farming import DEFAULT_SERVER, SERVERS
+from .gamedata import GameData
 from .updater import NANOKA, USER_AGENT, _plain_dashes, write_json
 
 WISH, EVENT = "wish", "event"  # полоски
@@ -494,3 +495,44 @@ def find_names(text: str, names: list[str]) -> list[str]:
         if name and (m := re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text)):
             found.append((m.start(), name))
     return [name for _, name in sorted(found)]
+
+
+# ---------------------------------------------------------------- кто на молитве и когда
+
+@dataclass
+class Banner:
+    """Кто на баннере молитвы: персонажи и оружие из базы (Character, Weapon) в порядке упоминания."""
+
+    main: list  # 5★ из заголовка: персонажи, а если их нет - оружие. У молитвы хроник пусто
+    five: list  # все 5★ из заголовка и текста
+    four: list  # 4★ из текста: персонажи, на молитве оружия - и оружие
+
+    @property
+    def featured(self) -> list:
+        """Все с баннера: сначала 5★, потом 4★."""
+        return self.five + [o for o in self.four if o not in self.five]
+
+    @property
+    def weapons(self) -> bool:
+        return bool(self.main) and all(o.kind == "weapon" for o in self.main)
+
+
+def banner(ev: Event, gd: GameData) -> Banner:
+    """Ищет в объявлении молитвы героев по названиям из базы, бету тоже: её могут объявить до обновления базы."""
+    if ev.kind != WISH:
+        return Banner([], [], [])
+    body = re.sub(r"<[^>]+>", " ", ev.content)
+
+    def table(items, rarity: int) -> dict:
+        return {o.name: o for o in items if o.rarity == rarity}
+
+    def found(text: str, by_name: dict) -> list:
+        return [by_name[n] for n in find_names(text, list(by_name))]
+
+    chars5, weapons5 = table(gd.characters.values(), 5), table(gd.weapons.values(), 5)
+    main = found(ev.title, chars5) or found(ev.title, weapons5)
+    five = main + [o for o in found(body, chars5) + found(body, weapons5) if o not in main]
+    four = found(body, table(gd.characters.values(), 4))
+    if main and all(o.kind == "weapon" for o in main):
+        four += found(body, table(gd.weapons.values(), 4))
+    return Banner(main, five, four)

@@ -3,10 +3,12 @@
 import json
 import tempfile
 import unittest
+import zlib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from vesper import timeline
+from vesper.gamedata import GameData
 from vesper.storage import UserState
 from vesper.timeline import EVENT, INFO, NOTICE, WISH, BetaItem, Event, Feed, FetchError
 
@@ -25,6 +27,29 @@ def utc(*args) -> datetime:
 
 def parse(server: str = "eu"):
     return timeline.parse_announcements(fixture("ann_list"), fixture("ann_content"), server)
+
+
+def hero(key: str, name: str, rarity: int, beta: bool = False) -> dict:
+    return {"key": key, "id": zlib.crc32(key.encode()), "name": name, "name_en": key, "rarity": rarity,
+            "element": "Гидро", "element_en": "Hydro", "weapon": "Одноручное", "icon": f"UI_AvatarIcon_{key}",
+            "ascension": [], "talents": [], "talent_names": ["", "", ""], "talent_icons": ["", "", ""], "beta": beta}
+
+
+def blade(key: str, name: str, rarity: int, beta: bool = False) -> dict:
+    return {"key": key, "id": zlib.crc32(key.encode()), "name": name, "name_en": key, "rarity": rarity,
+            "weapon": "Одноручное", "icon": f"UI_EquipIcon_{key}", "ascension": [], "beta": beta}
+
+
+def heroes_gd(live: str = "9.1") -> GameData:
+    """Герои фикстур: Тестия на молитве персонажа, Клинок рассвета - на молитве оружия, Даника - только в бете."""
+    released = {"characters": [hero("Testia", "Тестия", 5), hero("Bennie", "Бенни", 4), hero("Sin", "Син", 4),
+                               hero("Old", "Старый", 5)],
+                "weapons": [blade("Dawn", "Клинок рассвета", 5), blade("FavS", "Меч Фавония", 4),
+                            blade("FavB", "Лук Фавония", 4)]}
+    beta = {"meta": {"version": f"{live}.52", "live": live},
+            "characters": [hero("Mika", "Мика", 4, beta=True), hero("Danica", "Даника", 5, beta=True)],
+            "weapons": [blade("Spring", "Весенний поток", 5, beta=True)]}
+    return GameData(released, beta, "ru")
 
 
 class FakeNet:
@@ -298,6 +323,39 @@ class LayoutTest(unittest.TestCase):
     def test_version_key(self):
         self.assertGreater(timeline.version_key("10.0"), timeline.version_key("9.8"))
         self.assertEqual(timeline.version_key("что-то"), (0, 0))
+
+
+class BannerTest(unittest.TestCase):
+    """Кто на молитве: сопоставление объявления с базой, им пользуются полоски и «Добавить в план»."""
+
+    def setUp(self):
+        self.gd = heroes_gd()
+        self.events = {e.id: e for e in parse()[1]}
+
+    def keys(self, objs) -> list[str]:
+        return [o.key for o in objs]
+
+    def test_character_wish(self):
+        b = timeline.banner(self.events[601], self.gd)
+        self.assertEqual(self.keys(b.main), ["Testia"])
+        self.assertEqual(self.keys(b.five), ["Testia"])
+        self.assertEqual(self.keys(b.four), ["Bennie", "Sin", "Mika"])  # бета тоже: её объявляют до обновления базы
+        self.assertEqual(self.keys(b.featured), ["Testia", "Bennie", "Sin", "Mika"])
+        self.assertFalse(b.weapons)
+
+    def test_weapon_wish(self):
+        b = timeline.banner(self.events[602], self.gd)
+        self.assertEqual(self.keys(b.main), ["Dawn"])
+        self.assertEqual(self.keys(b.four), ["FavS", "FavB"])  # 4★ оружие ищем только на молитве оружия
+        self.assertTrue(b.weapons)
+
+    def test_chronicled_and_events(self):
+        # у молитвы хроник героев в заголовке нет: на полоске - её название, добавить можно всех из текста
+        chronicled = Event(9, WISH, "Молитва хроник «Пламенная слава» уже доступна!", "Пламенная слава",
+                           NOW, NOW + timedelta(days=20), content="<p>Старый (Гидро), Тестия (Гидро), Бенни</p>")
+        b = timeline.banner(chronicled, self.gd)
+        self.assertEqual((b.main, self.keys(b.five), self.keys(b.four)), ([], ["Old", "Testia"], ["Bennie"]))
+        self.assertEqual(timeline.banner(self.events[603], self.gd).featured, [])
 
 
 class LeaksSettingTest(unittest.TestCase):

@@ -1,6 +1,7 @@
 import unittest
 
-from vesper.storage import PlanEntry, UserState
+from vesper.gamedata import GameData
+from vesper.storage import PlanEntry, UserState, add_to_plan, planned
 
 
 class StateTest(unittest.TestCase):
@@ -34,6 +35,31 @@ class StateTest(unittest.TestCase):
         self.assertEqual(loaded.resin_stock, 400)
         self.assertNotIn("condensed_resin", loaded.to_json())
         self.assertEqual(UserState.from_json(loaded.to_json()).resin_now, 280)  # второй раз не прибавляется
+
+
+class AddToPlanTest(unittest.TestCase):
+    def setUp(self):
+        hero = {"key": "Testia", "id": 1, "name": "Тестия", "name_en": "Testia", "rarity": 5, "element": "Гидро",
+                "element_en": "Hydro", "weapon": "Одноручное", "icon": "", "ascension": [[]] * 6, "talents": [],
+                "talent_names": ["", "", ""], "talent_icons": ["", "", ""]}
+        blade = {"key": "Dawn", "id": 2, "name": "Клинок", "name_en": "Dawn", "rarity": 5, "weapon": "Одноручное",
+                 "icon": "", "ascension": [[]] * 6}
+        self.gd = GameData({"characters": [hero], "weapons": [blade]}, None, "ru")
+
+    def test_defaults_and_no_duplicates(self):
+        state = UserState(plan=[PlanEntry(kind="weapon", key="Other")])
+        entry, added = add_to_plan(self.gd, state, "character", "Testia")
+        self.assertTrue(added)
+        self.assertEqual(state.plan[-1], entry)  # в конец: приоритет у тех, кто уже был в плане
+        self.assertEqual((entry.tgt_level, entry.talents, entry.gid), (90, [[1, 10], [1, 10], [1, 10]], 1))
+        again, added = add_to_plan(self.gd, state, "character", "Testia")
+        self.assertFalse(added)
+        self.assertIs(again, entry)
+        self.assertEqual(len(state.plan), 2)
+        weapon, _ = add_to_plan(self.gd, state, "weapon", "Dawn")
+        self.assertEqual((weapon.tgt_level, weapon.talents, weapon.owner), (90, [], None))
+        self.assertIs(planned(state, "weapon", "Dawn"), weapon)
+        self.assertIsNone(planned(state, "character", "Dawn"))
 
 
 if __name__ == "__main__":

@@ -244,10 +244,19 @@ class MainWindow(QMainWindow):
         self.inventory.changed.connect(self._on_changed)
         self.today.changed.connect(self._on_changed)
         self.timeline.changed.connect(self._on_changed)
+        self.timeline.add_requested.connect(self.add_to_plan)
         self.inventory.import_requested.connect(self.open_import)
         self._go(max(current, 0))
         self._update_version_label()
         self.recalc()
+
+    def add_to_plan(self, kind: str, key: str):
+        """«В план» с других экранов: цель в конец плана, плашка о том, где её настроить."""
+        obj = (self.gd.characters if kind == "character" else self.gd.weapons).get(key)
+        if obj is None or not self.plan.add(kind, key):
+            return
+        self.toast.show_message(tr("Добавлено в план:"),
+                                tr("{name}. Цель в конце списка, поменять её можно на экране «План».", name=obj.name))
 
     def reload_data(self):
         try:
@@ -477,6 +486,7 @@ class MainWindow(QMainWindow):
         self.inventory.set_plan_needs(dict(needs), dict(exp_needs))
         self.result.show_result(result)
         self.today.set_result(result)
+        self.timeline.plan_changed()
 
     # --- сохранение
 

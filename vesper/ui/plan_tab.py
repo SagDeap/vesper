@@ -27,7 +27,7 @@ from ..allocate import AllocationResult, EntryAllocation
 from ..calc import MAX_TALENT, TALENT_CAPS, ascension_phase, can_ascend, max_level
 from ..gamedata import GameData
 from ..i18n import N_, tr
-from ..storage import PlanEntry, UserState, new_entry, requirements_for
+from ..storage import PlanEntry, UserState, add_to_plan, new_entry, requirements_for
 from .common import build_chips, coverage, element_color, entry_object, entry_summary, page_header
 from .icons import IconStore, svg_icon, svg_pixmap
 from .pickers import pick_character, pick_weapon, stars
@@ -749,17 +749,17 @@ class PlanTab(QWidget):
         self.changed.emit()
 
     def add_character(self):
-        in_plan = {e.key: e.uid for e in self.state.plan if e.kind == "character"}
-        key = pick_character(self, self.gd, self.icons, set(in_plan))
-        if not key:
-            return
-        if key in in_plan:
-            self.rebuild(in_plan[key])
-            return
-        entry = new_entry(self.gd, "character", key)
-        self.state.plan.append(entry)
+        key = pick_character(self, self.gd, self.icons, {e.key for e in self.state.plan if e.kind == "character"})
+        if key:
+            self.add("character", key)
+
+    def add(self, kind: str, key: str) -> bool:
+        """Цель в конец плана с целями по умолчанию, если её там ещё нет (иначе просто выбрать её)."""
+        entry, added = add_to_plan(self.gd, self.state, kind, key)
         self.rebuild(entry.uid)
-        self.changed.emit()
+        if added:
+            self.changed.emit()
+        return added
 
     def _add_weapon(self):
         owner = self.current_entry()

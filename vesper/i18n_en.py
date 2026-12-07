@@ -120,6 +120,9 @@ EN_TEXTS: dict[str, str] = {
     "Если старших материалов не хватает, крафтить их из младших":
         "If higher-tier materials run short, craft them from lower tiers",
     "Обновить базу": "Update database",
+    "Добавлено в план:": "Added to plan:",
+    "{name}. Цель в конце списка, поменять её можно на экране «План».":
+        "{name}. It's at the end of the list, you can change it on the Plan tab.",
     "Ещё": "More",
     "Импорт склада из игры…": "Import inventory from the game…",
     "Экспорт плана и склада…": "Export plan and inventory…",
@@ -436,6 +439,14 @@ EN_TEXTS: dict[str, str] = {
     "5★: {names}": "5★: {names}",
     "4★: {names}": "4★: {names}",
     "Есть в вашем плане: {names}": "In your plan: {names}",
+    "Правый клик - добавить в план": "Right-click to add to your plan",
+    "Добавить в план": "Add to plan",
+    "{name} - уже в плане": "{name} - already in your plan",
+    "✓ В плане": "✓ In plan",
+    "В план": "Add",
+    "Уже есть в плане": "Already in your plan",
+    "Добавить в конец плана с целями по умолчанию, поменять их можно на экране «План».":
+        "Add to the end of your plan with default goals, you can change them on the Plan tab.",
     "Загружаю картинку…": "Loading the picture…",
     "Версия {version}: календарь со стрима": "Version {version}: calendar from the livestream",
     "Картинка из конца стрима с официального HoYoLAB, опубликована {date}. Точные даты событий и молитв "

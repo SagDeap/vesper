@@ -118,6 +118,19 @@ def new_entry(gd: GameData, kind: str, key: str) -> PlanEntry:
     return entry
 
 
+def planned(state: UserState, kind: str, key: str) -> PlanEntry | None:
+    return next((e for e in state.plan if e.kind == kind and e.key == key), None)
+
+
+def add_to_plan(gd: GameData, state: UserState, kind: str, key: str) -> tuple[PlanEntry, bool]:
+    """Новая цель с целями по умолчанию в конец плана. Если она уже в плане - та, что есть, и False."""
+    if (entry := planned(state, kind, key)) is not None:
+        return entry, False
+    entry = new_entry(gd, kind, key)
+    state.plan.append(entry)
+    return entry, True
+
+
 def resolve_entry(gd: GameData, entry: PlanEntry) -> bool:
     """Есть ли цель в базе. Если ключ поменялся, но id тот же - чинит ключ."""
     table = gd.characters if entry.kind == "character" else gd.weapons

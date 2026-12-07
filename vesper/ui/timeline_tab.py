@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-import re
 from datetime import datetime, timedelta, timezone
+from typing import Callable
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QThread, QTimer, QUrl, Signal
 from PySide6.QtGui import (
@@ -12,6 +12,7 @@ from PySide6.QtGui import (
     QDesktopServices,
     QFont,
     QGuiApplication,
+    QIcon,
     QLinearGradient,
     QPainter,
     QPainterPath,
@@ -23,6 +24,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QSizePolicy,
     QTextBrowser,
     QToolTip,
@@ -34,8 +36,8 @@ from .. import farming, i18n, timeline
 from ..gamedata import GameData
 from ..i18n import N_, plural, tr
 from ..paths import CACHE_DIR
-from ..storage import UserState
-from ..timeline import INFO, NEWS_EVENT, NOTICE, WISH, BetaBuild, Calendar, Event, Feed, NewsItem
+from ..storage import UserState, planned
+from ..timeline import INFO, NEWS_EVENT, NOTICE, WISH, Banner, BetaBuild, Calendar, Event, Feed, NewsItem
 from .icons import IconStore, _dpr, svg_icon, svg_pixmap
 from .images import ImageStore
 from .result_tab import scroll_host
@@ -139,6 +141,7 @@ class TimelineView(QWidget):
     """Полоски молитв и событий на месяц: шкала дней по серверу, отметка «сегодня», граница версии."""
 
     clicked = Signal(object)  # Event
+    menu_requested = Signal(object, object)  # Event и где открыть меню (QPoint на экране)
 
     AXIS, CAPTION, ROW, GAP, PAD = 30, 24, 42, 6, 2
 
@@ -177,6 +180,9 @@ class TimelineView(QWidget):
     def set_now(self, now: datetime):
         self.now = now
         self.update()
+
+    def set_tips(self, tips: dict[int, str]):
+        self._tips = tips
 
     def _set_banner(self, eid: int, pm: QPixmap):
         self._banners[eid] = pm
@@ -344,6 +350,11 @@ class TimelineView(QWidget):
         if event.button() == Qt.MouseButton.LeftButton and (ev := self._at(event.position())) is not None:
             self.clicked.emit(ev)
 
+    def contextMenuEvent(self, event):
+        if (ev := self._at(event.pos())) is not None:
+            QToolTip.hideText()
+            self.menu_requested.emit(ev, event.globalPos())
+
 
 # --- мелкие виджеты
 
@@ -414,28 +425,47 @@ class NewsRow(QFrame):
             QDesktopServices.openUrl(QUrl(self.url))
 
 
-class BetaChip(QFrame):
-    """Будущий персонаж или оружие из беты: иконка и имя."""
+class HeroChip(QFrame):
+    """Персонаж или оружие с молитвы или из беты: иконка, имя и кнопка «В план»."""
 
-    def __init__(self, icons: IconStore, icon: str, rarity: int, name: str, sub: str):
+    def __init__(self, icons: IconStore, obj, sub: str, is_planned: Callable[[], bool], add: Callable[[], None]):
         super().__init__()
         self.setObjectName("chip")
         self.setFixedWidth(104)
-        self.setToolTip(f"{name}\n{sub}")
+        self.setToolTip(f"{obj.name}\n{sub}")
+        self._planned, self._add = is_planned, add
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 8, 6, 6)
         lay.setSpacing(2)
         pic = IconLabel(icons, 54)
         lay.addWidget(pic, alignment=Qt.AlignmentFlag.AlignHCenter)
-        pic.set_icon(icon, rarity)
-        n = ElidedLabel(name)
+        pic.set_icon(obj.icon, obj.rarity)
+        n = ElidedLabel(obj.name)
         n.setAlignment(Qt.AlignmentFlag.AlignCenter)
         n.setStyleSheet("font-weight: 600;")
         lay.addWidget(n)
         s = ElidedLabel(sub, "faint")
         s.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(s)
+        lay.addSpacing(4)
+        self.btn = button("", "pill")
+        self.btn.setStyleSheet("padding: 3px 8px;")
+        self.btn.clicked.connect(self._on_add)
+        lay.addWidget(self.btn, alignment=Qt.AlignmentFlag.AlignHCenter)
+        self.refresh()
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+
+    def _on_add(self):
+        self._add()
+        self.refresh()
+
+    def refresh(self):
+        done = self._planned()
+        self.btn.setEnabled(not done)
+        self.btn.setText(tr("✓ В плане") if done else tr("В план"))
+        self.btn.setIcon(QIcon() if done else svg_icon("plus", TEXT, 14))
+        self.btn.setToolTip(tr("Уже есть в плане") if done else
+                            tr("Добавить в конец плана с целями по умолчанию, поменять их можно на экране «План»."))
 
 
 # --- диалоги
@@ -443,10 +473,13 @@ class BetaChip(QFrame):
 class EventDialog(QDialog):
     """Текст объявления о событии или молитве, как в игре."""
 
-    def __init__(self, parent: QWidget, ev: Event, dates: str, images: ImageStore):
+    def __init__(self, parent: QWidget, ev: Event, dates: str, images: ImageStore, chips: list[QWidget]):
         super().__init__(parent)
         self.setWindowTitle(ev.name)
-        self.resize(720, 700)
+        screen = QGuiApplication.primaryScreen().availableGeometry()
+        tall = min(860, max(700, int(screen.height() * 0.9)))  # героям с кнопками нужно место под баннером
+        self.resize(720, tall if chips else 700)
+        self._heroes = bool(chips)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(20, 20, 20, 16)
         lay.setSpacing(10)
@@ -457,11 +490,18 @@ class EventDialog(QDialog):
             images.get(ev.banner, 720, self._set_banner)
         lay.addWidget(label(ev.title, "h2", wrap=True))
         lay.addWidget(label(dates, "muted", wrap=True))
+        if chips:  # кто на молитве - сразу с кнопкой «В план»
+            host = QWidget()
+            flow = FlowLayout(host)
+            for chip in chips:
+                flow.addWidget(chip)
+            lay.addWidget(host)
         text = QTextBrowser()
         text.setOpenExternalLinks(True)
         text.setStyleSheet("QTextBrowser { background: transparent; border: none; }")
         text.document().setDefaultStyleSheet(f"a {{ color: {BLUE}; }} p {{ margin: 0 0 6px 0; }}")
         text.setHtml(ev.content or ev.title)
+        text.setMinimumHeight(140)
         lay.addWidget(text, 1)
         foot = QHBoxLayout()
         foot.addStretch(1)
@@ -473,6 +513,8 @@ class EventDialog(QDialog):
     def _set_banner(self, pm: QPixmap):
         w = self.width() - 40
         h = round(w * pm.height() / max(pm.width(), 1))
+        if self._heroes:  # на невысоком экране баннер ниже (обрезается, как cover), иначе он налезет на текст
+            h = min(h, int(self.height() * 0.38))
         self.banner.setFixedHeight(h)
         self.banner.setPixmap(cover_pixmap(pm, w, h, 10))
 
@@ -524,6 +566,7 @@ class PictureDialog(QDialog):
 
 class TimelineTab(QWidget):
     changed = Signal()  # включили или выключили сливы - надо сохранить
+    add_requested = Signal(str, str)  # «В план»: kind и key персонажа или оружия
 
     def __init__(self, gd: GameData, state: UserState, icons: IconStore):
         super().__init__()
@@ -536,6 +579,9 @@ class TimelineTab(QWidget):
         self._filter = ""
         self._feed: Feed | None = None
         self._beta = timeline.load_beta(self.folder / "beta.json")
+        self._shown: list[Event] = []
+        self._wishes: dict[int, Banner] = {}  # id молитвы -> кто на ней
+        self._chips: list[HeroChip] = []
         self._load_cached()
 
         lay = QVBoxLayout(self)
@@ -688,6 +734,7 @@ class TimelineTab(QWidget):
     def _render(self):
         clear_layout(self.body)
         self.view = self.news_lay = None
+        self._shown, self._chips = [], []
         self._update_header()
         feed = self._feed
         if feed is None:
@@ -732,6 +779,8 @@ class TimelineTab(QWidget):
             groups.append((tr("Молитвы"), wishes))
         if events := timeline.pack([e for e in shown if e.kind != WISH]):
             groups.append((tr("События"), events))
+        self._shown = shown
+        self._wishes = {ev.id: timeline.banner(ev, self.gd) for ev in shown if ev.kind == WISH}
         labels, tips = {}, {}
         for ev in shown:
             labels[ev.id], tips[ev.id] = self._describe(ev)
@@ -739,6 +788,7 @@ class TimelineTab(QWidget):
         lay.addWidget(self.view)
         self.view.set_data(groups, labels, tips, start, end, now, self.state.server, self._boundary(feed, now))
         self.view.clicked.connect(self._open_event)
+        self.view.menu_requested.connect(self._wish_menu)
 
     def _boundary(self, feed: Feed, now: datetime) -> tuple[datetime, str] | None:
         """Где на полосках кончается текущая версия и как подписать следующую."""
@@ -762,28 +812,59 @@ class TimelineTab(QWidget):
         """Подпись полоски (с иконкой героя молитвы) и подсказка: кто на баннере и есть ли он в плане."""
         lines = [ev.title, self._dates(ev)]
         text, icon = ev.name, ""
-        if ev.kind == WISH:
-            body = re.sub(r"<[^>]+>", " ", ev.content)
-            five = {c.name: c for c in self.gd.characters.values() if c.rarity == 5 and not c.beta}
-            five_w = {w.name: w for w in self.gd.weapons.values() if w.rarity == 5 and not w.beta}
-            heroes = timeline.find_names(ev.title, list(five)) or timeline.find_names(ev.title, list(five_w))
-            if heroes:
-                text = ", ".join(heroes)
-                icon = (five.get(heroes[0]) or five_w[heroes[0]]).icon
-            featured = timeline.find_names(body, list(five)) + timeline.find_names(body, list(five_w))
-            four = timeline.find_names(body, [c.name for c in self.gd.characters.values() if c.rarity == 4])
-            if featured:
-                lines.append(tr("5★: {names}", names=", ".join(featured)))
-            if four:
-                lines.append(tr("4★: {names}", names=", ".join(four)))
-            planned = {self.gd.characters[e.key].name for e in self.state.plan
-                       if e.kind == "character" and e.key in self.gd.characters}
-            if mine := [n for n in featured + four if n in planned]:
+        if (b := self._wishes.get(ev.id)) is not None:
+            if b.main:
+                text, icon = ", ".join(o.name for o in b.main), b.main[0].icon
+            if b.five:
+                lines.append(tr("5★: {names}", names=", ".join(o.name for o in b.five)))
+            if b.four:
+                lines.append(tr("4★: {names}", names=", ".join(o.name for o in b.four)))
+            if mine := [o.name for o in b.featured if self._planned(o)]:
                 lines.append(tr("Есть в вашем плане: {names}", names=", ".join(mine)))
+            if b.featured:
+                lines.append(tr("Правый клик - добавить в план"))
         return (text, icon), "\n".join(lines)
 
+    # --- «Добавить в план»
+
+    def _planned(self, obj) -> bool:
+        return planned(self.state, obj.kind, obj.key) is not None
+
+    def _chip(self, obj) -> HeroChip:
+        sub = obj.element if obj.kind == "character" else obj.weapon
+        return HeroChip(self.icons, obj, sub, lambda: self._planned(obj),
+                        lambda: self.add_requested.emit(obj.kind, obj.key))
+
+    def plan_changed(self):
+        """План поменялся (здесь или на других экранах): отметки «в плане» и подсказки полосок."""
+        for chip in self._chips:
+            chip.refresh()
+        if self.view is not None:
+            self.view.set_tips({ev.id: self._describe(ev)[1] for ev in self._shown})
+
+    def _wish_menu(self, ev: Event, pos):
+        b = self._wishes.get(ev.id)
+        if b is None or not b.featured:
+            return
+        menu = QMenu(self)
+        head = menu.addAction(tr("Добавить в план"))
+        head.setEnabled(False)
+        for i, obj in enumerate(b.featured):
+            if i and i == len(b.five):  # 4★ - отдельно
+                menu.addSeparator()
+            done = self._planned(obj)
+            act = menu.addAction(tr("{name} - уже в плане", name=obj.name) if done else obj.name)
+            act.setEnabled(not done)
+            act.triggered.connect(lambda _=False, o=obj: self.add_requested.emit(o.kind, o.key))
+            self.icons.tile(obj.icon, obj.rarity, 24, lambda pm, act=act: act.setIcon(QIcon(pm)))
+        menu.exec(pos)
+        menu.deleteLater()
+
     def _open_event(self, ev: Event):
-        EventDialog(self, ev, self._dates(ev), self.images).exec()
+        b = self._wishes.get(ev.id)
+        chips = [self._chip(obj) for obj in b.featured] if b else []
+        EventDialog(self, ev, self._dates(ev), self.images, chips).exec()
+        self.plan_changed()  # подсказки полосок: кого добавили из окна
 
     def _calendar_card(self, cal: Calendar):
         frame, lay = card(16, 10)
@@ -834,10 +915,10 @@ class TimelineTab(QWidget):
         chips = QWidget()
         flow = FlowLayout(chips)
         lay.addWidget(chips)
-        for c in chars:
-            flow.addWidget(BetaChip(self.icons, c.icon, c.rarity, c.name, c.element))
-        for w in weapons:
-            flow.addWidget(BetaChip(self.icons, w.icon, w.rarity, w.name, w.weapon))
+        for obj in chars + weapons:
+            chip = self._chip(obj)
+            flow.addWidget(chip)
+            self._chips.append(chip)
 
     # --- новости
 
