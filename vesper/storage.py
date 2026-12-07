@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .calc import Requirements, character_requirements, max_level, weapon_requirements
+from .farming import CONDENSED_RESIN, FRAGILE_RESIN
 from .gamedata import GameData
 
 STATE_VERSION = 1
@@ -43,9 +44,9 @@ class UserState:
     skip_version: str = ""  # тег релиза, о котором просили больше не напоминать
     server: str = "eu"  # от сервера зависит, когда в игре начинается новый день
     resin_per_day: int = 200
-    resin_now: int = 0  # запас смолы: оригинальная сейчас, густая и хрупкая (с мимолётной) в штуках
-    condensed_resin: int = 0
+    resin_now: int = 0  # запас смолы: оригинальная на счётчике сейчас, хрупкая и мимолётная - в штуках
     fragile_resin: int = 0
+    transient_resin: int = 0
     language: str = ""  # "ru" или "en"; пусто - ещё не выбран, возьмётся из языка системы
     show_leaks: bool = False  # вкладка «События»: показывать бету и сборки из утечек
     auto_import: bool = False  # помощник захвата слушает игру, пока открыт Vesper
@@ -60,8 +61,8 @@ class UserState:
             "server": self.server,
             "resin_per_day": self.resin_per_day,
             "resin_now": self.resin_now,
-            "condensed_resin": self.condensed_resin,
             "fragile_resin": self.fragile_resin,
+            "transient_resin": self.transient_resin,
             "show_leaks": self.show_leaks,
             "auto_import": self.auto_import,
             "inventory": {str(k): v for k, v in sorted(self.inventory.items()) if v},
@@ -78,9 +79,10 @@ class UserState:
             skip_version=str(d.get("skip_version", "")),
             server=str(d.get("server", "eu")),
             resin_per_day=int(d.get("resin_per_day", 200)),
-            resin_now=int(d.get("resin_now", 0)),
-            condensed_resin=int(d.get("condensed_resin", 0)),
+            # густую до 2.1 вводили руками, теперь её считает план: сделанную добавляем к запасу по 60 за штуку
+            resin_now=int(d.get("resin_now", 0)) + int(d.get("condensed_resin", 0)) * CONDENSED_RESIN,
             fragile_resin=int(d.get("fragile_resin", 0)),
+            transient_resin=int(d.get("transient_resin", 0)),
             language=str(d.get("language", "ru")),  # сохранения до 2.0 - из русской версии, её и оставляем
             show_leaks=bool(d.get("show_leaks", False)),
             auto_import=bool(d.get("auto_import", False)),
@@ -88,6 +90,11 @@ class UserState:
 
     def entry(self, uid: str | None) -> PlanEntry | None:
         return next((e for e in self.plan if e.uid == uid), None)
+
+    @property
+    def resin_stock(self) -> int:
+        """Вся смола в запасе: оригинальная сейчас, хрупкая и мимолётная (каждая восполняет 60)."""
+        return self.resin_now + (self.fragile_resin + self.transient_resin) * FRAGILE_RESIN
 
 
 def load_state(path: Path) -> UserState:

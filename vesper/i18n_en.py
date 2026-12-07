@@ -318,19 +318,24 @@ EN_TEXTS: dict[str, str] = {
         "The server decides when a new day starts: at 04:00 server time",
     "Смола на весь план": "Resin for the whole plan",
     "Смолы в день": "Resin per day",
-    "Сколько смолы вы тратите за день. Сама она восстанавливается на 180 в сутки,\n"
-    "остальное - хрупкая смола, покупка за камни истока и награды":
-        "How much resin you spend per day. Original Resin regenerates 180 a day,\n"
-        "the rest is Fragile Resin, Primogem refills and rewards",
-    "Оригинальной сейчас": "Original Resin now",
-    "Сколько оригинальной смолы у вас прямо сейчас": "How much Original Resin you have right now",
-    "Густой, шт.": "Condensed Resin",
-    "Уже сделанная густая смола: по 60, тратится только на подземелья и цветы,\n"
-    "за проход берёт 3 награды. На боссов её потратить нельзя":
-        "Condensed Resin you've already made: 60 each, spent only on domains and blossoms,\n"
-        "claims 3 rewards per clear. It can't be used on bosses",
-    "Хрупкой и мимолётной, шт.": "Fragile and Transient Resin",
-    "Каждая восстанавливает 60 оригинальной смолы": "Each restores 60 Original Resin",
+    "Сколько смолы вы тратите за день: 180 восстанавливается само (1 за 8 минут),\n"
+    "остальное - хрупкая смола и покупка за камни истока.\n"
+    "Густую считать не нужно: в неё уходит всё, что тратится на подземелья и цветы,\n"
+    "и то, что сегодня некуда потратить (до 5 штук).":
+        "How much resin you spend per day: 180 regenerates on its own (1 every 8 minutes),\n"
+        "the rest comes from Fragile Resin and Primogem refills.\n"
+        "No need to count Condensed Resin: everything spent on domains and blossoms goes into it,\n"
+        "and so does resin you have nothing to spend on today (up to 5).",
+    "Запас сейчас": "In stock now",
+    "Тратится на что угодно, сверх смолы в день": "Spent on anything, on top of the resin per day",
+    "Оригинальной": "Original Resin",
+    "Счётчик смолы в игре прямо сейчас: сама восстанавливается до 200, по 1 за 8 минут":
+        "The in-game resin counter right now: regenerates on its own up to 200, 1 every 8 minutes",
+    "Хрупкой, шт.": "Fragile Resin",
+    "Хрупкая смола: восполняет 60 оригинальной и не сгорает": "Fragile Resin: restores 60 Original Resin and never expires",
+    "Мимолётной, шт.": "Transient Resin",
+    "Мимолётная смола: тоже восполняет 60, даётся за события и сгорает к сроку":
+        "Transient Resin: also restores 60, comes from events and expires on its date",
     " (сегодня)": " (today)",
     "{day}{today} · сервер {server}: что открыто и чего не хватает по плану":
         "{day}{today} · {server} server: what's open and what the plan is missing",

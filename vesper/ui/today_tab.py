@@ -26,6 +26,11 @@ KIND_TITLES = {
     REVELATION: N_("Цветы откровения"),
 }
 KIND_ICONS = {TALENT: 104303, WEAPON: 114004, BOSS: 113001, WEEKLY: 113003, WEALTH: MORA, REVELATION: 104003}
+# Смолы в базе материалов нет: иконки по названию, с той же gi.yatta.moe. В игре это предметы
+# 106 (оригинальная), 107009 (хрупкая) и 107012 (мимолётная). Фон тёмный: на цвете редкости
+# голубые и фиолетовые луны в 24 пикселя сливаются
+RESIN_ICONS = {"resin_now": "UI_ItemIcon_106", "fragile_resin": "UI_ItemIcon_210",
+               "transient_resin": "UI_ItemIcon_107012"}
 
 
 def runs_text(n: int, kind: str = TALENT) -> str:
@@ -117,29 +122,22 @@ class TodayTab(QWidget):
         inputs = QGridLayout()
         inputs.setHorizontalSpacing(10)
         inputs.setVerticalSpacing(6)
-        inputs.setColumnStretch(0, 1)
+        inputs.setColumnStretch(1, 1)
         self.resin_inputs = {}
-        for row, (attr, text, hi, tip) in enumerate((
-            ("resin_per_day", tr("Смолы в день"), 2000,
-             tr("Сколько смолы вы тратите за день. Сама она восстанавливается на 180 в сутки,\n"
-                "остальное - хрупкая смола, покупка за камни истока и награды")),
-            ("resin_now", tr("Оригинальной сейчас"), 2000, tr("Сколько оригинальной смолы у вас прямо сейчас")),
-            ("condensed_resin", tr("Густой, шт."), farming.CONDENSED_MAX,
-             tr("Уже сделанная густая смола: по 60, тратится только на подземелья и цветы,\n"
-                "за проход берёт 3 награды. На боссов её потратить нельзя")),
-            ("fragile_resin", tr("Хрупкой и мимолётной, шт."), 999, tr("Каждая восстанавливает 60 оригинальной смолы")),
-        )):
-            spin = SpinBox(20 if attr == "resin_per_day" else 0, hi)
-            spin.setSingleStep(10 if hi >= 1000 else 1)
-            spin.setFixedWidth(90)
-            spin.setValue(getattr(state, attr))
-            spin.setToolTip(tip)
-            spin.valueChanged.connect(lambda value, attr=attr: self._on_resin_input(attr, value))
-            name = label(text, "muted")
-            name.setToolTip(tip)
-            inputs.addWidget(name, row, 0)
-            inputs.addWidget(spin, row, 1)
-            self.resin_inputs[attr] = spin
+        self._resin_input(inputs, 0, "resin_per_day", tr("Смолы в день"), 20, 2000,
+                          tr("Сколько смолы вы тратите за день: 180 восстанавливается само (1 за 8 минут),\n"
+                             "остальное - хрупкая смола и покупка за камни истока.\n"
+                             "Густую считать не нужно: в неё уходит всё, что тратится на подземелья и цветы,\n"
+                             "и то, что сегодня некуда потратить (до 5 штук)."))
+        stock = label(tr("Запас сейчас"), "faint")
+        stock.setToolTip(tr("Тратится на что угодно, сверх смолы в день"))
+        inputs.addWidget(stock, 1, 0, 1, 3)
+        self._resin_input(inputs, 2, "resin_now", tr("Оригинальной"), 0, 2000,
+                          tr("Счётчик смолы в игре прямо сейчас: сама восстанавливается до 200, по 1 за 8 минут"))
+        self._resin_input(inputs, 3, "fragile_resin", tr("Хрупкой, шт."), 0, 999,
+                          tr("Хрупкая смола: восполняет 60 оригинальной и не сгорает"))
+        self._resin_input(inputs, 4, "transient_resin", tr("Мимолётной, шт."), 0, 999,
+                          tr("Мимолётная смола: тоже восполняет 60, даётся за события и сгорает к сроку"))
         resin_lay.addLayout(inputs)
         resin_lay.addSpacing(4)
         self.side = QVBoxLayout()
@@ -155,6 +153,26 @@ class TodayTab(QWidget):
         self._clock.timeout.connect(self._tick)
         self._clock.start()
         self._update_subtitle()
+
+    def _resin_input(self, grid: QGridLayout, row: int, attr: str, text: str, lo: int, hi: int, tip: str):
+        """Строка поля смолы: иконка предмета (если есть), название и число. Подсказка - на всей строке."""
+        col, span = (1, 1) if attr in RESIN_ICONS else (0, 2)  # без иконки название занимает и её место
+        if attr in RESIN_ICONS:
+            icon = IconLabel(self.icons, 24)
+            grid.addWidget(icon, row, 0)
+            icon.set_icon(RESIN_ICONS[attr], 0)
+            icon.setToolTip(tip)
+        name = label(text, "muted")
+        name.setToolTip(tip)
+        grid.addWidget(name, row, col, 1, span)
+        spin = SpinBox(lo, hi)
+        spin.setSingleStep(10 if hi >= 1000 else 1)
+        spin.setFixedWidth(90)
+        spin.setValue(getattr(self.state, attr))
+        spin.setToolTip(tip)
+        spin.valueChanged.connect(lambda value: self._on_resin_input(attr, value))
+        grid.addWidget(spin, row, 2)
+        self.resin_inputs[attr] = spin
 
     # --- день и сервер
 
@@ -213,9 +231,7 @@ class TodayTab(QWidget):
     def _reschedule(self):
         if self._plan is None:
             return
-        st = self.state
-        farming.schedule(self._plan, st.resin_per_day, self._today,
-                         st.resin_now + st.fragile_resin * farming.FRAGILE_RESIN, st.condensed_resin)
+        farming.schedule(self._plan, self.state.resin_per_day, self._today, self.state.resin_stock)
         self._fill_days()
         self._fill_resin()
 

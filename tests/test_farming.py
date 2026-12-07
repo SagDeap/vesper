@@ -145,18 +145,26 @@ class PlanTest(unittest.TestCase):
         plan = farming.farm_tasks(self.gd, result({P: 30}))
         farming.schedule(plan, 200, start_weekday=1)
         self.assertEqual(plan.days, 6)  # Вт и Ср закрыто, в Чт 25 забегов из отложенного, в Вс остаток
-        farming.schedule(plan, 200, start_weekday=1, condensed=5)
-        self.assertEqual(plan.days, 3)  # с пятью густыми всё в четверг
-        self.assertEqual(plan.stock, 300)
+        farming.schedule(plan, 200, start_weekday=1, stock=300)
+        self.assertEqual(plan.days, 3)  # с запасом в 300 всё в четверг
+        self.assertEqual(plan.stock, 40)  # из запаса - только то, чего не хватило из отложенного за Вт и Ср
         self.assertEqual(plan.of(TALENT)[0].condensed_passes, -(-plan.of(TALENT)[0].runs // 3))
+
+    def test_condensed_counted_from_daily_resin(self):
+        # густую никто не вводит: смола закрытых дней сама уходит в неё, но не больше 5 штук (300)
+        plan = farming.farm_tasks(self.gd, result({P: 60}))
+        farming.schedule(plan, 200, start_weekday=1)
+        tue, wed, thu = plan.log[:3]
+        self.assertEqual((tue.total, wed.total), (0, 0))
+        self.assertEqual(thu.total, 300 + 200)  # отложенное за два дня упёрлось в 300, плюс смола четверга
+        self.assertEqual(farming.passes(sum(thu.runs.values())), (8, 0, 1))  # 25 наград: 8 густых и заход
 
     def test_condensed_not_for_bosses(self):
         plan = farming.farm_tasks(self.gd, result({BOSS_MAT: 26}))
-        farming.schedule(plan, 40, condensed=5)
-        self.assertEqual(plan.stock, 0)
+        farming.schedule(plan, 40)
         self.assertEqual(plan.days, plan.of(BOSS)[0].runs)
         self.assertEqual(plan.of(BOSS)[0].condensed_passes, 0)
-        farming.schedule(plan, 40, stock=400)  # оригинальную и хрупкую - можно
+        farming.schedule(plan, 40, stock=400)  # оригинальную, хрупкую и мимолётную - можно
         self.assertEqual(plan.stock, 400)
         self.assertLess(plan.days, plan.of(BOSS)[0].runs)
 

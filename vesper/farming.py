@@ -66,6 +66,8 @@ RESIN_PER_DAY = 200
 # Густая смола (с 6.0): 60 оригинальной, до 5 штук, за проход подземелья или цветка берёт 3 награды.
 # За 40 оригинальной там же можно взять 2 награды. Смолы на награду уходит столько же, меньше проходов.
 # На боссов густую тратить нельзя. Хрупкая и мимолётная восстанавливают по 60 оригинальной.
+# Густую игрок не вводит: выгоднее всего переводить в неё всё, что идёт на подземелья и цветы (passes),
+# и откладывать в неё смолу, которую сегодня некуда потратить (CARRY_LIMIT в schedule).
 CONDENSED_RESIN, CONDENSED_MAX, CONDENSED_CLAIMS = 60, 5, 3
 FRAGILE_RESIN = 60
 CARRY_LIMIT = CONDENSED_RESIN * CONDENSED_MAX  # смолу, которую сегодня некуда потратить, откладывают в густую
@@ -125,7 +127,7 @@ class ResinPlan:
     run_mora: int = 0  # мора, которая выпадет в подземельях и с боссов (вычтена из цветов богатства)
     days_resin: int = 0  # смола, потраченная за эти days дней
     total_days: int = 0  # с еженедельными боссами
-    stock: int = 0  # смола из запаса (оригинальная, хрупкая, густая), которая пошла в дело
+    stock: int = 0  # смола из запаса (оригинальная, хрупкая, мимолётная), которая пошла в дело
     log: list[DayPlan] = field(default_factory=list)  # что делать в каждый день, начиная с сегодняшнего
 
     def of(self, kind: str) -> list[FarmTask]:
@@ -293,12 +295,13 @@ def passes(rewards: int) -> tuple[int, int, int]:
 
 
 def schedule(plan: ResinPlan, resin_per_day: int = RESIN_PER_DAY, start_weekday: int = 0,
-             stock: int = 0, condensed: int = 0) -> ResinPlan:
+             stock: int = 0) -> ResinPlan:
     """Раскладывает забеги по дням: сначала то, что ограничено (еженедельные боссы - раз в неделю,
     подземелья - в свои дни), остаток смолы - на боссов и цветы. Заполняет resin и дни.
 
-    stock - смола в запасе, которую можно тратить на что угодно (оригинальная сейчас, хрупкая),
-    condensed - сколько густой смолы уже сделано: она идёт только на подземелья и цветы."""
+    stock - смола в запасе, которую можно тратить на что угодно (оригинальная сейчас, хрупкая, мимолётная).
+    Густую считать не нужно: смола, которую сегодня некуда деть, откладывается в неё сама (до 5 штук,
+    это 300 смолы сверх сегодняшней), а награды подземелий и цветов берутся ею по 3 за проход (passes)."""
     resin_per_day = max(1, resin_per_day)
     left = [t.runs for t in plan.tasks]
     for t in plan.tasks:
@@ -307,22 +310,17 @@ def schedule(plan: ResinPlan, resin_per_day: int = RESIN_PER_DAY, start_weekday:
     domains = [i for i, t in enumerate(plan.tasks) if t.kind in (TALENT, WEAPON)]
     anytime = [i for i, t in enumerate(plan.tasks) if t.kind in (BOSS, REVELATION, WEALTH)]
 
-    free, cond = max(0, stock), max(0, condensed) * CONDENSED_RESIN
-    start = free + cond
+    free = start = max(0, stock)
 
-    def can_pay(i: int, cost: int) -> bool:
-        return budget + free + (cond if plan.tasks[i].kind in CONDENSED_OK else 0) >= cost
+    def can_pay(cost: int) -> bool:
+        return budget + free >= cost
 
     def spend(i: int, cost: int) -> None:
-        nonlocal budget, free, cond
+        nonlocal budget, free
         left[i] -= 1
         plan.tasks[i].resin += cost
         today_plan.runs[i] = today_plan.runs.get(i, 0) + 1
         today_plan.resin[i] = today_plan.resin.get(i, 0) + cost
-        if plan.tasks[i].kind in CONDENSED_OK:  # густую - туда, где только её и можно потратить
-            used = min(cond, cost)
-            cond -= used
-            cost -= used
         used = min(budget, cost)
         budget -= used
         free -= cost - used
@@ -343,14 +341,14 @@ def schedule(plan: ResinPlan, resin_per_day: int = RESIN_PER_DAY, start_weekday:
         budget = min(budget, CARRY_LIMIT) + resin_per_day
         for i in sorted(weekly, key=lambda i: -left[i]):
             cost = WEEKLY_RESIN if discounts < WEEKLY_DISCOUNTS else WEEKLY_RESIN_FULL
-            if left[i] and i not in beaten and can_pay(i, cost):
+            if left[i] and i not in beaten and can_pay(cost):
                 spend(i, cost)
                 beaten.add(i)
                 discounts += 1
         today = [i for i in domains if is_open(plan.tasks[i].week, weekday)]
         for group in (today, anytime):  # добиваем одно место, пока хватает смолы: так меньше проходов
             for i in sorted(group, key=lambda i: -left[i]):
-                while left[i] and can_pay(i, plan.tasks[i].cost):
+                while left[i] and can_pay(plan.tasks[i].cost):
                     spend(i, plan.tasks[i].cost)
         day += 1
         if rest and not end and not any(left[i] for i in rest):
@@ -360,11 +358,11 @@ def schedule(plan: ResinPlan, resin_per_day: int = RESIN_PER_DAY, start_weekday:
     plan.days = (end or day) if rest else 0
     plan.days_resin = end_resin
     plan.resin_per_day = resin_per_day
-    plan.stock = start - free - cond
+    plan.stock = start - free
     return plan
 
 
 def resin_plan(gd: GameData, result: AllocationResult, allow_craft: bool = True,
                resin_per_day: int = RESIN_PER_DAY, start_weekday: int = 0,
-               stock: int = 0, condensed: int = 0) -> ResinPlan:
-    return schedule(farm_tasks(gd, result, allow_craft), resin_per_day, start_weekday, stock, condensed)
+               stock: int = 0) -> ResinPlan:
+    return schedule(farm_tasks(gd, result, allow_craft), resin_per_day, start_weekday, stock)
