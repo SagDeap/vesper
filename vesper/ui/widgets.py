@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter
+from PySide6.QtGui import QColor, QCursor, QIcon, QLinearGradient, QPainter
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QButtonGroup,
@@ -16,11 +16,12 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSpinBox,
     QToolButton,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
 
-from .icons import IconStore
+from .icons import IconStore, svg_pixmap
 from .theme import ACCENT, ACCENT_2, BORDER_2, FAINT, GREEN, SURFACE_2, TEXT, rgba
 
 
@@ -286,6 +287,21 @@ class Toggle(QCheckBox):
             p.setPen(QColor(TEXT if enabled else FAINT))
             p.drawText(QRect(46, 0, self.width() - 46, h), Qt.AlignmentFlag.AlignVCenter, self.text())
         p.end()
+
+
+class HelpMark(QLabel):
+    """Значок «?»: объяснение показывается сразу при наведении, без обычной задержки подсказки."""
+
+    def __init__(self, text: str, size: int = 15):
+        super().__init__()
+        self.setPixmap(svg_pixmap("help", FAINT, size))
+        self.setFixedSize(size, size)
+        self.setToolTip(text)
+        self.setCursor(Qt.CursorShape.WhatsThisCursor)
+
+    def enterEvent(self, event):
+        super().enterEvent(event)
+        QToolTip.showText(QCursor.pos(), self.toolTip(), self)
 
 
 class Badge(QLabel):

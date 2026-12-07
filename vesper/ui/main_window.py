@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 from PySide6.QtCore import QLocale, QSize, Qt, QThread, QTimer, QUrl, Signal
@@ -23,7 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import __version__, app_update, auto_import, capture, i18n, updater
+from .. import __version__, app_update, auto_import, capture, i18n, readiness, timeline, updater
 from ..allocate import allocate
 from ..auto_import import STARTING, WatchStatus
 from ..gamedata import GameData
@@ -244,10 +245,21 @@ class MainWindow(QMainWindow):
         self.inventory.changed.connect(self._on_changed)
         self.today.changed.connect(self._on_changed)
         self.timeline.changed.connect(self._on_changed)
+        self.timeline.add_requested.connect(self.add_to_plan)
+        self.timeline.feed_updated.connect(self._recalc_timer.start)  # новые даты молитв для «успеваете ли»
+        self.today.new_day.connect(self._recalc_timer.start)
         self.inventory.import_requested.connect(self.open_import)
         self._go(max(current, 0))
         self._update_version_label()
         self.recalc()
+
+    def add_to_plan(self, kind: str, key: str):
+        """«В план» с других экранов: цель в конец плана, плашка о том, где её настроить."""
+        obj = (self.gd.characters if kind == "character" else self.gd.weapons).get(key)
+        if obj is None or not self.plan.add(kind, key):
+            return
+        self.toast.show_message(tr("Добавлено в план:"),
+                                tr("{name}. Цель в конце списка, поменять её можно на экране «План».", name=obj.name))
 
     def reload_data(self):
         try:
@@ -281,6 +293,7 @@ class MainWindow(QMainWindow):
         if dlg.exec():
             self.plan.rebuild()
             self.inventory.reload_values()
+            self.today.reload_resin()
             self._on_changed()
             QMessageBox.information(self, tr("Импорт"), dlg.summary_text())
 
@@ -412,12 +425,14 @@ class MainWindow(QMainWindow):
         except ValueError:
             return
         before, progress = dict(self.state.inventory), auto_import.plan_progress(self.state)
+        resin = auto_import.resin_counts(self.state)
         apply_good(self.gd, self.state, imp)
-        changes = auto_import.summarize(self.gd, before, progress, self.state)
+        changes = auto_import.summarize(self.gd, before, progress, self.state, resin)
         if not changes:
             return
         self.plan.rebuild()
         self.inventory.reload_values()
+        self.today.reload_resin()
         self._on_changed()
         self.toast.show_message(tr("Обновлено из игры:"), changes)
 
@@ -473,10 +488,14 @@ class MainWindow(QMainWindow):
         for _, req in reqs:
             needs.update(req.materials)
             exp_needs[req.exp_kind] += req.exp
-        self.plan.set_result(result)
+        # даты молитв - из того, что уже скачала вкладка «События»: сеть ради значков не трогаем
+        feed = timeline.cached_feed(self.timeline.folder, i18n.language(), self.state.server)
+        ready = readiness.compute(self.gd, self.state, feed, datetime.now(timezone.utc))
+        self.plan.set_result(result, ready)
         self.inventory.set_plan_needs(dict(needs), dict(exp_needs))
         self.result.show_result(result)
-        self.today.set_result(result)
+        self.today.set_result(result, ready)
+        self.timeline.plan_changed()
 
     # --- сохранение
 

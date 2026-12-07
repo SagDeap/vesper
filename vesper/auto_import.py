@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import capture
 from .gamedata import MORA, GameData
-from .i18n import fmt_short, plural, tr
+from .i18n import N_, fmt_short, plural, tr
 from .storage import PlanEntry, UserState
 
 OFF, STARTING, WAITING, READING, PROBLEM, FAILED = "off", "starting", "waiting", "reading", "problem", "failed"
@@ -193,8 +193,13 @@ def _level(level: int, ascended: bool) -> str:
     return f"{level}+" if ascended else str(level)
 
 
+def resin_counts(state: UserState) -> tuple[int, int]:
+    """Хрупкая и мимолётная смола: снимок до применения импорта."""
+    return state.fragile_resin, state.transient_resin
+
+
 def summarize(gd: GameData, inventory_before: dict[int, int], plan_before: dict[str, Progress],
-              state: UserState) -> str:
+              state: UserState, resin_before: tuple[int, int] | None = None) -> str:
     """«12 материалов, мора +120 тыс., Гань Юй 80 → 90». Пустая строка - ничего не поменялось."""
     after = state.inventory
     parts = []
@@ -205,6 +210,11 @@ def summarize(gd: GameData, inventory_before: dict[int, int], plan_before: dict[
     delta = after.get(MORA, 0) - inventory_before.get(MORA, 0)
     if delta:
         parts.append(tr("мора {delta}", delta=("+" if delta > 0 else "-") + fmt_short(abs(delta))))
+    if resin_before is not None:
+        for text, old, new in zip((N_("хрупкая смола {old} → {new}"), N_("мимолётная смола {old} → {new}")),
+                                  resin_before, resin_counts(state)):
+            if old != new:
+                parts.append(tr(text, old=old, new=new))
     names = []
     for e in state.plan:
         old = plan_before.get(e.uid)

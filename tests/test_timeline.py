@@ -3,12 +3,14 @@
 import json
 import tempfile
 import unittest
+import zlib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from vesper import timeline
+from vesper.gamedata import GameData
 from vesper.storage import UserState
-from vesper.timeline import EVENT, INFO, NOTICE, WISH, BetaItem, Event, Feed, FetchError
+from vesper.timeline import EVENT, INFO, NOTICE, WISH, BetaItem, Calendar, Event, Feed, FetchError
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "timeline"
 UTC = timezone.utc
@@ -25,6 +27,37 @@ def utc(*args) -> datetime:
 
 def parse(server: str = "eu"):
     return timeline.parse_announcements(fixture("ann_list"), fixture("ann_content"), server)
+
+
+def hero(key: str, name: str, rarity: int, beta: bool = False) -> dict:
+    return {"key": key, "id": zlib.crc32(key.encode()), "name": name, "name_en": key, "rarity": rarity,
+            "element": "Гидро", "element_en": "Hydro", "weapon": "Одноручное", "icon": f"UI_AvatarIcon_{key}",
+            "ascension": [], "talents": [], "talent_names": ["", "", ""], "talent_icons": ["", "", ""], "beta": beta}
+
+
+def blade(key: str, name: str, rarity: int, beta: bool = False) -> dict:
+    return {"key": key, "id": zlib.crc32(key.encode()), "name": name, "name_en": key, "rarity": rarity,
+            "weapon": "Одноручное", "icon": f"UI_EquipIcon_{key}", "ascension": [], "beta": beta}
+
+
+def heroes_gd(live: str = "9.1") -> GameData:
+    """Герои фикстур: Тестия на молитве персонажа, Клинок рассвета - на молитве оружия, Даника - только в бете."""
+    released = {"characters": [hero("Testia", "Тестия", 5), hero("Bennie", "Бенни", 4), hero("Sin", "Син", 4),
+                               hero("Old", "Старый", 5)],
+                "weapons": [blade("Dawn", "Клинок рассвета", 5), blade("FavS", "Меч Фавония", 4),
+                            blade("FavB", "Лук Фавония", 4)]}
+    beta = {"meta": {"version": f"{live}.52", "live": live},
+            "characters": [hero("Mika", "Мика", 4, beta=True), hero("Danica", "Даника", 5, beta=True)],
+            "weapons": [blade("Spring", "Весенний поток", 5, beta=True)]}
+    return GameData(released, beta, "ru")
+
+
+def wish_feed(calendar: str = "") -> Feed:
+    versions, events = parse()
+    cal = None
+    if calendar:
+        cal = Calendar(calendar, "https://img.example/c.jpg", "https://www.hoyolab.com/article/1", utc(2027, 6, 20))
+    return Feed("ru", "eu", NOW, versions, events, [], cal)
 
 
 class FakeNet:
@@ -298,6 +331,90 @@ class LayoutTest(unittest.TestCase):
     def test_version_key(self):
         self.assertGreater(timeline.version_key("10.0"), timeline.version_key("9.8"))
         self.assertEqual(timeline.version_key("что-то"), (0, 0))
+
+
+class BannerTest(unittest.TestCase):
+    """Кто на молитве: сопоставление объявления с базой, им пользуются полоски, «Добавить в план» и даты целей."""
+
+    def setUp(self):
+        self.gd = heroes_gd()
+        self.events = {e.id: e for e in parse()[1]}
+
+    def keys(self, objs) -> list[str]:
+        return [o.key for o in objs]
+
+    def test_character_wish(self):
+        b = timeline.banner(self.events[601], self.gd)
+        self.assertEqual(self.keys(b.main), ["Testia"])
+        self.assertEqual(self.keys(b.five), ["Testia"])
+        self.assertEqual(self.keys(b.four), ["Bennie", "Sin", "Mika"])  # бета тоже: её объявляют до обновления базы
+        self.assertEqual(self.keys(b.featured), ["Testia", "Bennie", "Sin", "Mika"])
+        self.assertFalse(b.weapons)
+
+    def test_weapon_wish(self):
+        b = timeline.banner(self.events[602], self.gd)
+        self.assertEqual(self.keys(b.main), ["Dawn"])
+        self.assertEqual(self.keys(b.four), ["FavS", "FavB"])  # 4★ оружие ищем только на молитве оружия
+        self.assertTrue(b.weapons)
+
+    def test_chronicled_and_events(self):
+        # у молитвы хроник героев в заголовке нет: на полоске - её название, добавить можно всех из текста
+        chronicled = Event(9, WISH, "Молитва хроник «Пламенная слава» уже доступна!", "Пламенная слава",
+                           NOW, NOW + timedelta(days=20), content="<p>Старый (Гидро), Тестия (Гидро), Бенни</p>")
+        b = timeline.banner(chronicled, self.gd)
+        self.assertEqual((b.main, self.keys(b.five), self.keys(b.four)), ([], ["Old", "Testia"], ["Bennie"]))
+        self.assertEqual(timeline.banner(self.events[603], self.gd).featured, [])
+
+    def test_dates_of_future_wishes(self):
+        before = utc(2027, 6, 10)
+        dates = timeline.banner_dates(wish_feed(), self.gd, before)
+        testia = dates[("character", "Testia")]
+        self.assertEqual((testia.start, testia.end, testia.wish), (utc(2027, 6, 15, 17, 0), utc(2027, 7, 6, 13, 59, 59),
+                                                                    "Молитва «Тихий прилив»"))
+        self.assertFalse(testia.approx)
+        self.assertIn(("weapon", "Dawn"), dates)
+        self.assertIn(("character", "Mika"), dates)  # новая 4★ из беты - с датой молитвы
+        self.assertNotIn(("character", "Bennie"), dates)  # старые 4★ бывают на молитвах постоянно
+        self.assertNotIn(("character", "Old"), dates)
+
+    def test_running_and_finished_wishes(self):
+        self.assertIn(("character", "Testia"), timeline.banner_dates(wish_feed(), self.gd, NOW))  # идёт
+        after = utc(2027, 7, 6, 14, 0)
+        self.assertNotIn(("character", "Testia"), timeline.banner_dates(wish_feed(), self.gd, after))
+
+    def test_beta_by_version_schedule(self):
+        # бету собрали на 9.1: выйдет с 9.2, когда - уже есть в объявлениях
+        dates = timeline.banner_dates(wish_feed(), self.gd, NOW)
+        danica = dates[("character", "Danica")]
+        self.assertTrue(danica.approx)
+        self.assertEqual((danica.start, danica.end, danica.version), (utc(2027, 7, 6, 22, 0), None, "9.2"))
+        self.assertEqual(dates[("weapon", "Spring")], danica)
+
+    def test_beta_next_version_not_announced(self):
+        # бета на 9.2, а объявлений 9.3 ещё нет: через 6 недель после начала 9.2, версия - из календаря стрима
+        gd = heroes_gd(live="9.2")
+        guess = timeline.beta_release(wish_feed("9.3"), "9.2", NOW)
+        self.assertEqual((guess.start, guess.version), (utc(2027, 7, 6, 22, 0) + timedelta(days=42), "9.3"))
+        self.assertEqual(timeline.beta_release(wish_feed("9.2"), "9.2", NOW).version, "")
+        self.assertEqual(timeline.banner_dates(wish_feed("9.3"), gd, NOW)[("character", "Danica")], guess)
+
+    def test_beta_date_unknown(self):
+        self.assertIsNone(timeline.beta_release(wish_feed(), "9.0", NOW))  # бета старше ленты
+        self.assertIsNone(timeline.beta_release(wish_feed(), "", NOW))
+        self.assertIsNone(timeline.beta_release(wish_feed(), "9.1", utc(2027, 7, 7)))  # 9.2 вышла, база старая
+
+
+class CachedFeedTest(unittest.TestCase):
+    def test_own_server_then_any(self):
+        folder = Path(tempfile.mkdtemp())
+        self.assertIsNone(timeline.cached_feed(folder / "нет", "ru", "eu"))
+        asia = wish_feed()
+        asia.server = "asia"
+        timeline.save_feed(timeline.feed_path(folder, "ru", "asia"), asia)
+        self.assertEqual(timeline.cached_feed(folder, "ru", "eu").server, "asia")  # своей ленты нет - чужая
+        self.assertIsNone(timeline.cached_feed(folder, "en", "eu"))  # героев ищем по названиям на языке ленты
+        timeline.save_feed(timeline.feed_path(folder, "ru", "eu"), wish_feed())
+        self.assertEqual(timeline.cached_feed(folder, "ru", "eu").server, "eu")
 
 
 class LeaksSettingTest(unittest.TestCase):

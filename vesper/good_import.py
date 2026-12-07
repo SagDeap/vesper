@@ -6,6 +6,9 @@ Irminsul (перехват пакетов игры), Inventory Kamera (скан�
 «TravelerAnemo». Сопоставляем по тем же названиям из базы, сравнивая только буквы и цифры.
 Наш помощник дополнительно пишет materialIds (количества по игровым id): если они есть, материалы
 берём по ним, потому что у некоторых предметов в игре совпадают английские имена.
+
+Хрупкая и мимолётная смола в базе материалов не лежат (для прокачки не нужны), но идут в запас смолы
+на «Сегодня»: их количества переносятся в UserState.
 """
 
 from __future__ import annotations
@@ -21,6 +24,10 @@ from .storage import PlanEntry, UserState
 
 def good_slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
+# поле UserState -> (id в игре, ключ GOOD)
+RESIN_ITEMS = {"fragile_resin": (107009, "FragileResin"), "transient_resin": (107012, "TransientResin")}
 
 
 @dataclass
@@ -47,6 +54,7 @@ class GoodImport:
     weapons: list[GoodWeapon] = field(default_factory=list)
     skipped_materials: list[str] = field(default_factory=list)  # не нужны для прокачки или нет в базе
     skipped_characters: list[str] = field(default_factory=list)
+    resin: dict[str, int] = field(default_factory=dict)  # хрупкая и мимолётная смола: поле UserState -> штук
 
 
 @dataclass
@@ -79,19 +87,26 @@ def parse_good(gd: GameData, data) -> GoodImport:
     result = GoodImport(source=str(data.get("source", "")) or tr("неизвестно"))
     by_id = data.get("materialIds")
     if isinstance(by_id, dict) and by_id:
+        resin_ids = {gid: attr for attr, (gid, _) in RESIN_ITEMS.items()}
+        result.resin = dict.fromkeys(RESIN_ITEMS, 0)  # у нашего помощника склад целиком: нет предмета - ноль
         for key, count in by_id.items():
             mid = _int(key, -1)
             if mid in gd.materials:
                 result.materials[mid] = _int(count)
+            elif mid in resin_ids:
+                result.resin[resin_ids[mid]] = _int(count)
             else:
                 result.skipped_materials.append(str(key))
     else:
+        resin_keys = {good_slug(key): attr for attr, (_, key) in RESIN_ITEMS.items()}
         for key, count in (data.get("materials") or {}).items():
             mid = materials.get(good_slug(key))
-            if mid is None:
-                result.skipped_materials.append(key)
-            else:
+            if mid is not None:
                 result.materials[mid] = _int(count)
+            elif good_slug(key) in resin_keys:  # другие программы могут не выгружать смолу вовсе: нет - не трогаем
+                result.resin[resin_keys[good_slug(key)]] = _int(count)
+            else:
+                result.skipped_materials.append(key)
 
     for c in data.get("characters") or []:
         key = characters.get(good_slug(str(c.get("key", ""))))
@@ -149,6 +164,7 @@ class ApplyReport:
     zeroed: int = 0
     kept_mora: bool = False
     plan_updated: int = 0
+    resin: dict[str, int] = field(default_factory=dict)  # что записали в запас смолы
 
 
 def apply_good(gd: GameData, state: UserState, imp: GoodImport, replace_inventory: bool = True,
@@ -167,6 +183,9 @@ def apply_good(gd: GameData, state: UserState, imp: GoodImport, replace_inventor
             state.inventory[mid] = n
         else:
             state.inventory.pop(mid, None)
+    for attr, n in imp.resin.items():  # смола в экспорте - всегда то, что в игре сейчас, и при слиянии тоже
+        setattr(state, attr, n)
+    report.resin = dict(imp.resin)
 
     if update_plan:
         for upd in plan_updates(gd, state, imp):

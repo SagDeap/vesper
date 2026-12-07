@@ -111,6 +111,29 @@ class GoodImportTest(unittest.TestCase):
         self.assertEqual((w.cur_level, w.cur_ascended), (70, False))
         self.assertEqual((free.cur_level, free.cur_ascended), (70, False))
 
+    def test_resin_by_name(self):
+        # Irminsul и другие пишут смолу ключами GOOD; чего нет в экспорте - не трогаем
+        data = good()
+        data["materials"]["FragileResin"] = 4
+        imp = parse_good(GD, data)
+        self.assertEqual(imp.resin, {"fragile_resin": 4})
+        self.assertNotIn("FragileResin", imp.skipped_materials)
+        state = UserState(fragile_resin=1, transient_resin=2)
+        report = apply_good(GD, state, imp)
+        self.assertEqual((state.fragile_resin, state.transient_resin), (4, 2))
+        self.assertEqual(report.resin, {"fragile_resin": 4})
+
+    def test_resin_by_id(self):
+        # наш помощник выгружает склад целиком: хрупкой нет в списке - значит, её ноль
+        data = good(materialIds={str(mid("Hero's Wit")): 5, "107012": 2, "100001": 3})
+        imp = parse_good(GD, data)
+        self.assertEqual(imp.resin, {"fragile_resin": 0, "transient_resin": 2})
+        self.assertEqual(imp.skipped_materials, ["100001"])
+        state = UserState(fragile_resin=7)
+        apply_good(GD, state, imp, replace_inventory=False)  # и при слиянии: в экспорте то, что в игре сейчас
+        self.assertEqual((state.fragile_resin, state.transient_resin), (0, 2))
+        self.assertEqual(state.resin_stock, 2 * 60)
+
 
 if __name__ == "__main__":
     unittest.main()

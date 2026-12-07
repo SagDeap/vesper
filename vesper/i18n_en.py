@@ -120,6 +120,9 @@ EN_TEXTS: dict[str, str] = {
     "Если старших материалов не хватает, крафтить их из младших":
         "If higher-tier materials run short, craft them from lower tiers",
     "Обновить базу": "Update database",
+    "Добавлено в план:": "Added to plan:",
+    "{name}. Цель в конце списка, поменять её можно на экране «План».":
+        "{name}. It's at the end of the list, you can change it on the Plan tab.",
     "Ещё": "More",
     "Импорт склада из игры…": "Import inventory from the game…",
     "Экспорт плана и склада…": "Export plan and inventory…",
@@ -175,6 +178,35 @@ EN_TEXTS: dict[str, str] = {
     "Скрафтить: {n}": "Craft: {n}",
     "Не хватает: {n}": "Missing: {n}",
     "+{n} крафт": "+{n} craft",
+
+    # --- «успеваете ли» к молитве (common, plan_tab, today_tab)
+    "не хватит ~{n} дня|не хватит ~{n} дней|не хватит ~{n} дней": "~{n} day short|~{n} days short",
+    "успеете к {date}": "ready by {date}",
+    "успеете к ~{date}": "ready by ~{date}",
+    "успеете до {date}": "ready before {date}",
+    "Из беты: выйдет примерно {date}, с версией {version}.":
+        "From the beta: expected around {date}, with version {version}.",
+    "Из беты: выйдет примерно {date}, со следующей версией.":
+        "From the beta: expected around {date}, with the next version.",
+    "Дата примерная: версии выходят раз в 6 недель, а молитва может быть и во второй половине версии.":
+        "The date is approximate: versions come out every 6 weeks, and the banner may be in the second half.",
+    "{wish} уже идёт, до {date}.": "{wish} is running until {date}.",
+    "{wish} - с {date}.": "{wish} - from {date}.",
+    "На эту цель и всех, кто выше по приоритету, смола больше не нужна.":
+        "No more resin needed for this goal and everyone above it in priority.",
+    "Нафармить на эту цель и всех, кто выше по приоритету: ~{days}.":
+        "Farming for this goal and everyone above it in priority: ~{days}.",
+    "Без еженедельных боссов - ~{days}: их можно бить только раз в неделю.":
+        "Without weekly bosses - ~{days}: they can only be fought once a week.",
+    "Осталось только с еженедельных боссов, а их можно бить раз в неделю.":
+        "Only weekly boss drops are left, and those bosses can be fought once a week.",
+    "До конца молитвы: {days}.": "Until the banner ends: {days}.",
+    "До молитвы: {days}.": "Until the banner: {days}.",
+    "Чтобы успеть, поднимите цель выше в плане или тратьте больше смолы в день.":
+        "To make it, move the goal up in the plan or spend more resin per day.",
+    "Считается по смоле, как на экране «Сегодня»: враги и диковинки не в счёт.":
+        "Counted by resin, like on the Today tab: enemy drops and local specialties aren't included.",
+    "К молитвам": "For upcoming banners",
 
     # --- экран «План» (plan_tab)
     "Обычная атака": "Normal Attack",
@@ -318,19 +350,33 @@ EN_TEXTS: dict[str, str] = {
         "The server decides when a new day starts: at 04:00 server time",
     "Смола на весь план": "Resin for the whole plan",
     "Смолы в день": "Resin per day",
-    "Сколько смолы вы тратите за день. Сама она восстанавливается на 180 в сутки,\n"
-    "остальное - хрупкая смола, покупка за камни истока и награды":
-        "How much resin you spend per day. Original Resin regenerates 180 a day,\n"
-        "the rest is Fragile Resin, Primogem refills and rewards",
-    "Оригинальной сейчас": "Original Resin now",
-    "Сколько оригинальной смолы у вас прямо сейчас": "How much Original Resin you have right now",
-    "Густой, шт.": "Condensed Resin",
-    "Уже сделанная густая смола: по 60, тратится только на подземелья и цветы,\n"
-    "за проход берёт 3 награды. На боссов её потратить нельзя":
-        "Condensed Resin you've already made: 60 each, spent only on domains and blossoms,\n"
-        "claims 3 rewards per clear. It can't be used on bosses",
-    "Хрупкой и мимолётной, шт.": "Fragile and Transient Resin",
-    "Каждая восстанавливает 60 оригинальной смолы": "Each restores 60 Original Resin",
+    "Сколько смолы вы тратите за день: 180 восстанавливается само (1 за 8 минут),\n"
+    "остальное - хрупкая смола и покупка за камни истока.\n"
+    "Густую считать не нужно: в неё уходит всё, что тратится на подземелья и цветы,\n"
+    "и то, что сегодня некуда потратить (до 5 штук).":
+        "How much resin you spend per day: 180 regenerates on its own (1 every 8 minutes),\n"
+        "the rest comes from Fragile Resin and Primogem refills.\n"
+        "No need to count Condensed Resin: everything spent on domains and blossoms goes into it,\n"
+        "and so does resin you have nothing to spend on today (up to 5).",
+    "Запас сейчас": "In stock now",
+    "Тратится на что угодно, сверх смолы в день": "Spent on anything, on top of the resin per day",
+    "Оригинальной": "Original Resin",
+    "Счётчик смолы в игре прямо сейчас: сама восстанавливается до 200, по 1 за 8 минут":
+        "The in-game resin counter right now: regenerates on its own up to 200, 1 every 8 minutes",
+    "Оригинальная - та смола, что восстанавливается сама: 1 за 8 минут, до 200.\n"
+    "Сколько её сейчас, видно в игре на карте, вверху справа.":
+        "Original Resin is the one that regenerates on its own: 1 every 8 minutes, up to 200.\n"
+        "You can see how much you have right now on the in-game map, top right.",
+    "Хрупкой, шт.": "Fragile Resin",
+    "Хрупкая смола: восполняет 60 оригинальной и не сгорает.\n"
+    "Импорт склада из игры подставляет её сам":
+        "Fragile Resin: restores 60 Original Resin and never expires.\n"
+        "The inventory import from the game fills it in",
+    "Мимолётной, шт.": "Transient Resin",
+    "Мимолётная смола: тоже восполняет 60, даётся за события и сгорает к сроку.\n"
+    "Импорт склада из игры подставляет её сам":
+        "Transient Resin: also restores 60, comes from events and expires on its date.\n"
+        "The inventory import from the game fills it in",
     " (сегодня)": " (today)",
     "{day}{today} · сервер {server}: что открыто и чего не хватает по плану":
         "{day}{today} · {server} server: what's open and what the plan is missing",
@@ -431,6 +477,14 @@ EN_TEXTS: dict[str, str] = {
     "5★: {names}": "5★: {names}",
     "4★: {names}": "4★: {names}",
     "Есть в вашем плане: {names}": "In your plan: {names}",
+    "Правый клик - добавить в план": "Right-click to add to your plan",
+    "Добавить в план": "Add to plan",
+    "{name} - уже в плане": "{name} - already in your plan",
+    "✓ В плане": "✓ In plan",
+    "В план": "Add",
+    "Уже есть в плане": "Already in your plan",
+    "Добавить в конец плана с целями по умолчанию, поменять их можно на экране «План».":
+        "Add to the end of your plan with default goals, you can change them on the Plan tab.",
     "Загружаю картинку…": "Loading the picture…",
     "Версия {version}: календарь со стрима": "Version {version}: calendar from the livestream",
     "Картинка из конца стрима с официального HoYoLAB, опубликована {date}. Точные даты событий и молитв "
@@ -442,10 +496,13 @@ EN_TEXTS: dict[str, str] = {
     "На HoYoLAB": "On HoYoLAB",
     "В бете {version}": "In beta {version}",
     "слив": "leak",
-    "Из утечек бета-версии (nanoka.cc). Когда выйдут, неизвестно, до релиза всё может поменяться. "
-    "Добавить их в план можно на экране «План».":
-        "From beta leaks (nanoka.cc). Release dates are unknown, and anything can change before release. "
-        "You can add them to your plan on the Plan tab.",
+    "Из утечек бета-версии (nanoka.cc), до релиза всё может поменяться.":
+        "From beta leaks (nanoka.cc), anything can change before release.",
+    "Когда выйдут, неизвестно.": "Release dates are unknown.",
+    "Скорее всего, выйдут с версией {version}, примерно {date}.":
+        "Most likely they'll come with version {version}, around {date}.",
+    "Скорее всего, выйдут со следующей версией, примерно {date}.":
+        "Most likely they'll come with the next version, around {date}.",
     "Бета ещё не загружена: Vesper скачивает её при запуске раз в сутки.":
         "The beta isn't loaded yet: Vesper downloads it at startup once a day.",
     "Новости": "News",
@@ -627,6 +684,8 @@ EN_TEXTS: dict[str, str] = {
         "or a proxy: turn it off or exclude GenshinImpact.exe from it.",
     "Обновлено из игры:": "Updated from the game:",
     "мора {delta}": "Mora {delta}",
+    "хрупкая смола {old} → {new}": "Fragile Resin {old} → {new}",
+    "мимолётная смола {old} → {new}": "Transient Resin {old} → {new}",
     "{name} {old} → {new}": "{name} {old} → {new}",
     "{name}: таланты {old} → {new}": "{name}: talents {old} → {new}",
     "и ещё {n}": "and {n} more",
@@ -755,6 +814,9 @@ EN_TEXTS: dict[str, str] = {
         "Characters in the export: <b>{characters}</b>, weapons: <b>{weapons}</b>",
     "Мора: <b>{n}</b>": "Mora: <b>{n}</b>",
     "Моры в экспорте нет, останется прежняя.": "No Mora in the export, the current amount stays.",
+    "хрупкая: <b>{n}</b>": "Fragile: <b>{n}</b>",
+    "мимолётная: <b>{n}</b>": "Transient: <b>{n}</b>",
+    "Смола в запас на «Сегодня» - {parts}": "Resin for your stock on the Today tab - {parts}",
     "<b>{name}</b>: ур. {old} → <span style='color:{color}'>{new}</span>":
         "<b>{name}</b>: lv. {old} → <span style='color:{color}'>{new}</span>",
     ", таланты {old} → <span style='color:{color}'>{new}</span>": ", talents {old} → <span style='color:{color}'>{new}</span>",
@@ -763,4 +825,6 @@ EN_TEXTS: dict[str, str] = {
     "Обнулено (их нет в экспорте): {n}.": "Set to zero (missing from the export): {n}.",
     "Обновлено целей в плане: {n}.": "Goals updated in the plan: {n}.",
     "Моры в экспорте не было, поэтому осталась прежняя.": "There was no Mora in the export, so the current amount stays.",
+    "Хрупкая и мимолётная смола записаны в запас на «Сегодня».":
+        "Fragile and Transient Resin were saved to your stock on the Today tab.",
 }

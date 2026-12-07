@@ -184,6 +184,13 @@ class SummaryTest(unittest.TestCase):
         name = GD.characters["ganyu"].name
         self.assertEqual(self.summary(change), f"мора -{fmt_short(200_000)}, {name}: таланты 6/8/9 → 6/8/10")
 
+    def test_resin(self):
+        inventory, progress = dict(self.state.inventory), auto_import.plan_progress(self.state)
+        resin = auto_import.resin_counts(self.state)
+        self.state.fragile_resin, self.state.transient_resin = 3, 0
+        text = auto_import.summarize(GD, inventory, progress, self.state, resin)
+        self.assertEqual(text, "хрупкая смола 0 → 3")
+
     def test_at_most_two_names(self):
         extra = [PlanEntry(kind="character", key=key, cur_level=20) for key in ("jean", "candace")]
         self.state.plan += extra

@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from vesper import farming
 from vesper.allocate import AllocationResult, EntryAllocation, ExpLine, Line
@@ -62,6 +62,21 @@ class DaysTest(unittest.TestCase):
         # Азия - UTC+8: там четверг начался в 20:00 UTC среды
         self.assertEqual(farming.server_weekday("asia", datetime(2026, 12, 2, 20, 0, tzinfo=timezone.utc)), 3)
         self.assertEqual(farming.server_weekday("nowhere", datetime(2026, 12, 3, 12, tzinfo=timezone.utc)), 3)
+
+    def test_day_start(self):
+        # в четверг 02:59 по UTC на Европе ещё среда: она началась в 04:00 по серверу, это 03:00 по UTC
+        now = datetime(2026, 12, 3, 2, 59, tzinfo=timezone.utc)
+        self.assertEqual(farming.day_start("eu", now), datetime(2026, 12, 2, 3, 0, tzinfo=timezone.utc))
+        self.assertEqual(farming.day_start("asia", now), datetime(2026, 12, 2, 20, 0, tzinfo=timezone.utc))
+
+    def test_days_until(self):
+        # обновление в 06:00 по UTC+8: на Европе это 23:00 накануне, и этот день ещё можно фармить
+        now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+        update = datetime(2026, 12, 15, 22, 0, tzinfo=timezone.utc)
+        self.assertEqual(farming.days_until("eu", now, update), 9)  # с 7 по 15 декабря
+        self.assertEqual(farming.days_until("asia", now, update), 9)  # 16-е на Азии началось за 2 часа до него
+        self.assertEqual(farming.days_until("eu", now, now), 0)
+        self.assertEqual(farming.days_until("eu", now, now - timedelta(days=3)), 0)
 
     def test_open_days(self):
         self.assertEqual([d for d in range(7) if farming.is_open(1, d)], [0, 3, 6])
@@ -145,18 +160,26 @@ class PlanTest(unittest.TestCase):
         plan = farming.farm_tasks(self.gd, result({P: 30}))
         farming.schedule(plan, 200, start_weekday=1)
         self.assertEqual(plan.days, 6)  # Вт и Ср закрыто, в Чт 25 забегов из отложенного, в Вс остаток
-        farming.schedule(plan, 200, start_weekday=1, condensed=5)
-        self.assertEqual(plan.days, 3)  # с пятью густыми всё в четверг
-        self.assertEqual(plan.stock, 300)
+        farming.schedule(plan, 200, start_weekday=1, stock=300)
+        self.assertEqual(plan.days, 3)  # с запасом в 300 всё в четверг
+        self.assertEqual(plan.stock, 40)  # из запаса - только то, чего не хватило из отложенного за Вт и Ср
         self.assertEqual(plan.of(TALENT)[0].condensed_passes, -(-plan.of(TALENT)[0].runs // 3))
+
+    def test_condensed_counted_from_daily_resin(self):
+        # густую никто не вводит: смола закрытых дней сама уходит в неё, но не больше 5 штук (300)
+        plan = farming.farm_tasks(self.gd, result({P: 60}))
+        farming.schedule(plan, 200, start_weekday=1)
+        tue, wed, thu = plan.log[:3]
+        self.assertEqual((tue.total, wed.total), (0, 0))
+        self.assertEqual(thu.total, 300 + 200)  # отложенное за два дня упёрлось в 300, плюс смола четверга
+        self.assertEqual(farming.passes(sum(thu.runs.values())), (8, 0, 1))  # 25 наград: 8 густых и заход
 
     def test_condensed_not_for_bosses(self):
         plan = farming.farm_tasks(self.gd, result({BOSS_MAT: 26}))
-        farming.schedule(plan, 40, condensed=5)
-        self.assertEqual(plan.stock, 0)
+        farming.schedule(plan, 40)
         self.assertEqual(plan.days, plan.of(BOSS)[0].runs)
         self.assertEqual(plan.of(BOSS)[0].condensed_passes, 0)
-        farming.schedule(plan, 40, stock=400)  # оригинальную и хрупкую - можно
+        farming.schedule(plan, 40, stock=400)  # оригинальную, хрупкую и мимолётную - можно
         self.assertEqual(plan.stock, 400)
         self.assertLess(plan.days, plan.of(BOSS)[0].runs)
 
