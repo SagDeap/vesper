@@ -363,11 +363,20 @@ EN_TEXTS: dict[str, str] = {
     "Оригинальной": "Original Resin",
     "Счётчик смолы в игре прямо сейчас: сама восстанавливается до 200, по 1 за 8 минут":
         "The in-game resin counter right now: regenerates on its own up to 200, 1 every 8 minutes",
+    "Оригинальная - та смола, что восстанавливается сама: 1 за 8 минут, до 200.\n"
+    "Сколько её сейчас, видно в игре на карте, вверху справа.":
+        "Original Resin is the one that regenerates on its own: 1 every 8 minutes, up to 200.\n"
+        "You can see how much you have right now on the in-game map, top right.",
     "Хрупкой, шт.": "Fragile Resin",
-    "Хрупкая смола: восполняет 60 оригинальной и не сгорает": "Fragile Resin: restores 60 Original Resin and never expires",
+    "Хрупкая смола: восполняет 60 оригинальной и не сгорает.\n"
+    "Импорт склада из игры подставляет её сам":
+        "Fragile Resin: restores 60 Original Resin and never expires.\n"
+        "The inventory import from the game fills it in",
     "Мимолётной, шт.": "Transient Resin",
-    "Мимолётная смола: тоже восполняет 60, даётся за события и сгорает к сроку":
-        "Transient Resin: also restores 60, comes from events and expires on its date",
+    "Мимолётная смола: тоже восполняет 60, даётся за события и сгорает к сроку.\n"
+    "Импорт склада из игры подставляет её сам":
+        "Transient Resin: also restores 60, comes from events and expires on its date.\n"
+        "The inventory import from the game fills it in",
     " (сегодня)": " (today)",
     "{day}{today} · сервер {server}: что открыто и чего не хватает по плану":
         "{day}{today} · {server} server: what's open and what the plan is missing",
@@ -675,6 +684,8 @@ EN_TEXTS: dict[str, str] = {
         "or a proxy: turn it off or exclude GenshinImpact.exe from it.",
     "Обновлено из игры:": "Updated from the game:",
     "мора {delta}": "Mora {delta}",
+    "хрупкая смола {old} → {new}": "Fragile Resin {old} → {new}",
+    "мимолётная смола {old} → {new}": "Transient Resin {old} → {new}",
     "{name} {old} → {new}": "{name} {old} → {new}",
     "{name}: таланты {old} → {new}": "{name}: talents {old} → {new}",
     "и ещё {n}": "and {n} more",
@@ -803,6 +814,9 @@ EN_TEXTS: dict[str, str] = {
         "Characters in the export: <b>{characters}</b>, weapons: <b>{weapons}</b>",
     "Мора: <b>{n}</b>": "Mora: <b>{n}</b>",
     "Моры в экспорте нет, останется прежняя.": "No Mora in the export, the current amount stays.",
+    "хрупкая: <b>{n}</b>": "Fragile: <b>{n}</b>",
+    "мимолётная: <b>{n}</b>": "Transient: <b>{n}</b>",
+    "Смола в запас на «Сегодня» - {parts}": "Resin for your stock on the Today tab - {parts}",
     "<b>{name}</b>: ур. {old} → <span style='color:{color}'>{new}</span>":
         "<b>{name}</b>: lv. {old} → <span style='color:{color}'>{new}</span>",
     ", таланты {old} → <span style='color:{color}'>{new}</span>": ", talents {old} → <span style='color:{color}'>{new}</span>",
@@ -811,4 +825,6 @@ EN_TEXTS: dict[str, str] = {
     "Обнулено (их нет в экспорте): {n}.": "Set to zero (missing from the export): {n}.",
     "Обновлено целей в плане: {n}.": "Goals updated in the plan: {n}.",
     "Моры в экспорте не было, поэтому осталась прежняя.": "There was no Mora in the export, so the current amount stays.",
+    "Хрупкая и мимолётная смола записаны в запас на «Сегодня».":
+        "Fragile and Transient Resin were saved to your stock on the Today tab.",
 }

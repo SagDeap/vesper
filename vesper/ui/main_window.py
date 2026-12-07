@@ -293,6 +293,7 @@ class MainWindow(QMainWindow):
         if dlg.exec():
             self.plan.rebuild()
             self.inventory.reload_values()
+            self.today.reload_resin()
             self._on_changed()
             QMessageBox.information(self, tr("Импорт"), dlg.summary_text())
 
@@ -424,12 +425,14 @@ class MainWindow(QMainWindow):
         except ValueError:
             return
         before, progress = dict(self.state.inventory), auto_import.plan_progress(self.state)
+        resin = auto_import.resin_counts(self.state)
         apply_good(self.gd, self.state, imp)
-        changes = auto_import.summarize(self.gd, before, progress, self.state)
+        changes = auto_import.summarize(self.gd, before, progress, self.state, resin)
         if not changes:
             return
         self.plan.rebuild()
         self.inventory.reload_values()
+        self.today.reload_resin()
         self._on_changed()
         self.toast.show_message(tr("Обновлено из игры:"), changes)
 

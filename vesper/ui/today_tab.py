@@ -16,7 +16,18 @@ from .common import days_text, entry_object, material_tooltip, readiness_badge, 
 from .icons import IconStore
 from .result_tab import scroll_host
 from .theme import ACCENT, RED, TEXT, fmt_int, fmt_short
-from .widgets import ElidedLabel, FlowLayout, IconLabel, MaterialChip, Segmented, SpinBox, card, clear_layout, label
+from .widgets import (
+    ElidedLabel,
+    FlowLayout,
+    HelpMark,
+    IconLabel,
+    MaterialChip,
+    Segmented,
+    SpinBox,
+    card,
+    clear_layout,
+    label,
+)
 
 KIND_TITLES = {
     TALENT: N_("Книги талантов"),
@@ -132,11 +143,15 @@ class TodayTab(QWidget):
         stock.setToolTip(tr("Тратится на что угодно, сверх смолы в день"))
         inputs.addWidget(stock, 1, 0, 1, 3)
         self._resin_input(inputs, 2, "resin_now", tr("Оригинальной"), 0, 2000,
-                          tr("Счётчик смолы в игре прямо сейчас: сама восстанавливается до 200, по 1 за 8 минут"))
+                          tr("Счётчик смолы в игре прямо сейчас: сама восстанавливается до 200, по 1 за 8 минут"),
+                          tr("Оригинальная - та смола, что восстанавливается сама: 1 за 8 минут, до 200.\n"
+                             "Сколько её сейчас, видно в игре на карте, вверху справа."))
         self._resin_input(inputs, 3, "fragile_resin", tr("Хрупкой, шт."), 0, 999,
-                          tr("Хрупкая смола: восполняет 60 оригинальной и не сгорает"))
+                          tr("Хрупкая смола: восполняет 60 оригинальной и не сгорает.\n"
+                             "Импорт склада из игры подставляет её сам"))
         self._resin_input(inputs, 4, "transient_resin", tr("Мимолётной, шт."), 0, 999,
-                          tr("Мимолётная смола: тоже восполняет 60, даётся за события и сгорает к сроку"))
+                          tr("Мимолётная смола: тоже восполняет 60, даётся за события и сгорает к сроку.\n"
+                             "Импорт склада из игры подставляет её сам"))
         resin_lay.addLayout(inputs)
         resin_lay.addSpacing(4)
         self.side = QVBoxLayout()
@@ -153,8 +168,10 @@ class TodayTab(QWidget):
         self._clock.start()
         self._update_subtitle()
 
-    def _resin_input(self, grid: QGridLayout, row: int, attr: str, text: str, lo: int, hi: int, tip: str):
-        """Строка поля смолы: иконка предмета (если есть), название и число. Подсказка - на всей строке."""
+    def _resin_input(self, grid: QGridLayout, row: int, attr: str, text: str, lo: int, hi: int, tip: str,
+                     help_text: str = ""):
+        """Строка поля смолы: иконка предмета (если есть), название и число. Подсказка - на всей строке,
+        help_text - у значка «?» рядом с названием (показывается сразу при наведении)."""
         col, span = (1, 1) if attr in RESIN_ICONS else (0, 2)  # без иконки название занимает и её место
         if attr in RESIN_ICONS:
             icon = IconLabel(self.icons, 24)
@@ -163,7 +180,15 @@ class TodayTab(QWidget):
             icon.setToolTip(tip)
         name = label(text, "muted")
         name.setToolTip(tip)
-        grid.addWidget(name, row, col, 1, span)
+        if help_text:
+            box = QHBoxLayout()
+            box.setSpacing(6)
+            box.addWidget(name)
+            box.addWidget(HelpMark(help_text))
+            box.addStretch(1)
+            grid.addLayout(box, row, col, 1, span)
+        else:
+            grid.addWidget(name, row, col, 1, span)
         spin = SpinBox(lo, hi)
         spin.setSingleStep(10 if hi >= 1000 else 1)
         spin.setFixedWidth(90)
@@ -215,6 +240,14 @@ class TodayTab(QWidget):
             self._update_subtitle()
             self._fill_days()
         self.new_day.emit()
+
+    def reload_resin(self):
+        """Запас смолы поменялся не здесь (импорт склада): обновить поля, не сохраняя заново."""
+        for attr, spin in self.resin_inputs.items():
+            spin.blockSignals(True)
+            spin.setValue(getattr(self.state, attr))
+            spin.blockSignals(False)
+        self._reschedule()
 
     def _on_resin_input(self, attr: str, value: int):
         setattr(self.state, attr, value)

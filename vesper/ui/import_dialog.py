@@ -103,14 +103,17 @@ class ImportDialog(QDialog):
 
         self.preview_card, pl = card(16, 8)
         pl.addWidget(label(tr("Что изменится"), "h2"))
-        self.summary = _rich()
-        pl.addWidget(self.summary)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         host = QWidget()
-        self.changes = QVBoxLayout(host)
-        self.changes.setContentsMargins(0, 0, 6, 0)
+        host_lay = QVBoxLayout(host)  # сводка прокручивается вместе со списком: на невысоком окне её не обрежет
+        host_lay.setContentsMargins(0, 0, 6, 0)
+        host_lay.setSpacing(8)
+        self.summary = _rich()
+        host_lay.addWidget(self.summary)
+        self.changes = QVBoxLayout()
         self.changes.setSpacing(4)
+        host_lay.addLayout(self.changes, 1)
         scroll.setWidget(host)
         pl.addWidget(scroll, 1)
         self.replace = Toggle(tr("Заменить склад целиком (чего нет в экспорте, станет 0)"))
@@ -551,8 +554,10 @@ class ImportDialog(QDialog):
             return
         self.preview_card.setVisible(True)
         self.spacer.setVisible(False)
-        if self.height() < 780:
-            self.resize(self.width(), 780)
+        screen = QGuiApplication.primaryScreen().availableGeometry()
+        tall = min(880, max(780, int(screen.height() * 0.9)))  # сводке и списку изменений нужно место
+        if self.height() < tall:
+            self.resize(self.width(), tall)
         self.apply_btn.setEnabled(True)
         skipped = len(imp.skipped_materials)
         mora = imp.materials.get(MORA)
@@ -566,6 +571,7 @@ class ImportDialog(QDialog):
                           characters=len(imp.characters), weapons=len(imp.weapons))
             + ("<br>" + tr("Мора: <b>{n}</b>", n=fmt_int(mora)) if mora is not None else
                f"<br><span style='color:{MUTED}'>" + tr("Моры в экспорте нет, останется прежняя.") + "</span>")
+            + ("<br>" + self._resin_text(imp.resin) if imp.resin else "")
         )
         clear_layout(self.changes)
         updates = plan_updates(self.gd, self.state, imp) if self.update_plan.isChecked() else []
@@ -583,6 +589,16 @@ class ImportDialog(QDialog):
         if self.update_plan.isChecked() and not updates:
             self.changes.addWidget(label(tr("В экспорте нет никого из вашего плана."), "faint"))
         self.changes.addStretch(1)
+
+    @staticmethod
+    def _resin_text(resin: dict[str, int]) -> str:
+        """«Хрупкая смола: 3, мимолётная: 1» - пойдёт в запас смолы на «Сегодня»."""
+        parts = []
+        if "fragile_resin" in resin:
+            parts.append(tr("хрупкая: <b>{n}</b>", n=resin["fragile_resin"]))
+        if "transient_resin" in resin:
+            parts.append(tr("мимолётная: <b>{n}</b>", n=resin["transient_resin"]))
+        return tr("Смола в запас на «Сегодня» - {parts}", parts=", ".join(parts))
 
     def _apply(self):
         if self.imported is None:
@@ -602,4 +618,6 @@ class ImportDialog(QDialog):
             lines.append(tr("Обновлено целей в плане: {n}.", n=r.plan_updated))
         if r.kept_mora:
             lines.append(tr("Моры в экспорте не было, поэтому осталась прежняя."))
+        if r.resin:
+            lines.append(tr("Хрупкая и мимолётная смола записаны в запас на «Сегодня»."))
         return "\n".join(lines)
