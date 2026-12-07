@@ -20,8 +20,8 @@ your inventory, and Vesper shows who has enough of everything, what you can craf
 
 - Counts materials for levels, ascensions and talents, including Mora and EXP books.
 - Splits your inventory by priority and crafts what's missing along alchemy chains.
-- Tells you what to farm today and how much resin the whole plan takes.
-- Shows the version's wishes and events by date, HoYoLAB news and, if you like, the beta from leaks.
+- Tells you what to farm today, which enemies drop it and how much resin the whole plan takes.
+- Shows the version's wishes and events by date and tells you whether you'll farm a character in time for their banner.
 - Pulls your inventory, levels and talents straight from the game, and with auto-import on every login.
 
 ## Installation
@@ -65,17 +65,19 @@ the priority, drag cards to change it.
 ![Inventory: material counts and how many the plan needs](docs/screenshots/inventory.en.png)
 
 **Allocation.** What each target has (✓), what you need to craft (+N) and what is missing (-N), plus the crafting
-steps in order and a farming list.
+steps in order and a farming list that shows which enemies drop each material.
 
 ![Allocation screen: Mavuika has everything she needs, some materials are crafted, the crafting list is on the right](docs/screenshots/allocation.en.png)
 
 **Today.** Which domains are open on your server, where to go and how many runs, how much resin and how many days
-the whole plan takes. Drops are averages, so this is an estimate.
+the whole plan takes. Drops are averages, so this is an estimate. The "For upcoming banners" list shows whether
+you'll be ready for the banner of a character in your plan, and so does their card on the Plan tab.
 
 ![Today: clicking through the days of the week, the daily plan changes: where to go and how much condensed resin to use](docs/screenshots/today.en.gif)
 
 **Events.** The current version's wishes and events as bars by date, full announcements as in the game, the next
 version's calendar after the livestream and HoYoLAB news. The "Leaks" switch adds the beta.
+You can add banner and beta characters to your plan right there.
 
 ![Events: the current version's wishes and events as bars by date, with the "today" and next version markers](docs/screenshots/timeline.en.png)
 
