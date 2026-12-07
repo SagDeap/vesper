@@ -25,7 +25,7 @@ version_info = VSVersionInfo(
             StringStruct("FileVersion", VERSION),
             StringStruct("ProductName", "Vesper"),
             StringStruct("ProductVersion", VERSION),
-            StringStruct("LegalCopyright", "MIT, github.com/SagDeap/vesper"),
+            StringStruct("LegalCopyright", "MIT, github.com/SagDeap/vesper-app"),
             StringStruct("OriginalFilename", "Vesper.exe"),
         ])]),
         VarFileInfo([VarStruct("Translation", [0x0409, 1200])]),

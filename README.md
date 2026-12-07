@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/SagDeap/vesper/actions/workflows/tests.yml"><img src="https://github.com/SagDeap/vesper/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
-  <a href="https://github.com/SagDeap/vesper/releases/latest"><img src="https://img.shields.io/github/v/release/SagDeap/vesper" alt="Release"></a>
+  <a href="https://github.com/SagDeap/vesper-app/actions/workflows/tests.yml"><img src="https://github.com/SagDeap/vesper-app/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/SagDeap/vesper-app/releases/latest"><img src="https://img.shields.io/github/v/release/SagDeap/vesper-app" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/platform-Windows-0078D6" alt="Platform: Windows">
 </p>
@@ -36,7 +36,7 @@
 ## Установка
 
 Скачайте установщик с сайта [vesper-app.ru](https://vesper-app.ru) или `VesperSetup-<версия>.exe`
-со страницы [Releases](https://github.com/SagDeap/vesper/releases).
+со страницы [Releases](https://github.com/SagDeap/vesper-app/releases).
 Установщик спросит папку, может положить ярлык на рабочий стол и сразу скачать все иконки (около 20 МБ).
 Если от иконок отказаться, они будут подгружаться по ходу дела.
 
@@ -173,7 +173,7 @@ python main.py
 
 ## Как помочь проекту
 
-Нашли баг или есть идея - заведите [issue](https://github.com/SagDeap/vesper/issues).
+Нашли баг или есть идея - заведите [issue](https://github.com/SagDeap/vesper-app/issues).
 Хотите поправить сами - в [CONTRIBUTING.md](CONTRIBUTING.md) написано, как запустить проект, прогнать тесты
 и прислать пул-реквест. Планы на будущее лежат в [ROADMAP.md](ROADMAP.md), задачи можно брать оттуда.
 

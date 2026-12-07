@@ -38,7 +38,7 @@ async fn main() -> io::Result<()> {
             .set("ProductName", "Vesper")
             .set("ProductVersion", &version)
             .set_version_info(winresource::VersionInfo::PRODUCTVERSION, packed_version(&version))
-            .set("LegalCopyright", "MIT, github.com/SagDeap/vesper");
+            .set("LegalCopyright", "MIT, github.com/SagDeap/vesper-app");
         res.compile()?;
     }
     Ok(())

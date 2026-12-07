@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/SagDeap/vesper/actions/workflows/tests.yml"><img src="https://github.com/SagDeap/vesper/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
-  <a href="https://github.com/SagDeap/vesper/releases/latest"><img src="https://img.shields.io/github/v/release/SagDeap/vesper" alt="Release"></a>
+  <a href="https://github.com/SagDeap/vesper-app/actions/workflows/tests.yml"><img src="https://github.com/SagDeap/vesper-app/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/SagDeap/vesper-app/releases/latest"><img src="https://img.shields.io/github/v/release/SagDeap/vesper-app" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/platform-Windows-0078D6" alt="Platform: Windows">
 </p>
@@ -36,7 +36,7 @@ What comes next is in [ROADMAP.md](ROADMAP.md) (in Russian).
 ## Installation
 
 Download the installer from [vesper-app.ru](https://vesper-app.ru) (in Russian) or `VesperSetup-<version>.exe`
-from [Releases](https://github.com/SagDeap/vesper/releases).
+from [Releases](https://github.com/SagDeap/vesper-app/releases).
 The installer asks for a folder, can add a desktop shortcut and download all icons right away (about 20 MB).
 If you skip the icons, they are loaded as you go.
 
@@ -177,7 +177,7 @@ Leaks, if you turn them on, are downloaded from nanoka.cc while the app runs and
 
 ## Contributing
 
-Found a bug or have an idea? Open an [issue](https://github.com/SagDeap/vesper/issues), English is fine.
+Found a bug or have an idea? Open an [issue](https://github.com/SagDeap/vesper-app/issues), English is fine.
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the project and the tests and send a pull request.
 Future plans are in [ROADMAP.md](ROADMAP.md), feel free to pick a task from there.
 

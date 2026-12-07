@@ -12,7 +12,7 @@ def release_json(tag="v1.2.0", **extra):
     data = {
         "tag_name": tag,
         "body": "Что нового",
-        "html_url": "https://github.com/SagDeap/vesper/releases/tag/" + tag,
+        "html_url": "https://github.com/SagDeap/vesper-app/releases/tag/" + tag,
         "assets": [
             {"name": f"VesperSetup-{tag[1:]}.exe", "browser_download_url": "https://x/setup.exe", "size": 10,
              "digest": "sha256:" + "a" * 64},

@@ -41,4 +41,4 @@ Vesper через файлы во временной папке. Пакеты д
 с базами по игре.
 
 Если что-то в этом списке поменяется, мы обновим этот файл. Вопросы - в
-[issues](https://github.com/SagDeap/vesper/issues).
+[issues](https://github.com/SagDeap/vesper-app/issues).

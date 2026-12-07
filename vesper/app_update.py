@@ -24,7 +24,7 @@ from . import __version__
 from .i18n import tr
 from .paths import APP_DIR, FROZEN, INSTALL_DIR
 
-REPO = "SagDeap/vesper"
+REPO = "SagDeap/vesper-app"
 # VESPER_UPDATE_URL - подменить адрес для проверки на своём сервере
 DEFAULT_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 LATEST_URL = os.environ.get("VESPER_UPDATE_URL") or DEFAULT_URL

@@ -10,7 +10,7 @@
 #endif
 #define AppName "Vesper"
 #define AppExe "Vesper.exe"
-#define AppUrl "https://github.com/SagDeap/vesper"
+#define AppUrl "https://github.com/SagDeap/vesper-app"
 #define SiteUrl "https://vesper-app.ru"
 
 [Setup]

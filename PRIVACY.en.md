@@ -42,4 +42,4 @@ The services Vesper talks to have their own privacy policies:
 with game databases.
 
 If anything on this list changes, this file will be updated. Questions go to
-[issues](https://github.com/SagDeap/vesper/issues).
+[issues](https://github.com/SagDeap/vesper-app/issues).
