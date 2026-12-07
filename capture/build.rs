@@ -28,12 +28,37 @@ async fn main() -> io::Result<()> {
     }
 
     if env::var_os("CARGO_CFG_WINDOWS").is_some() {
+        // Версия продукта - как у самого Vesper: при подписи у всех exe одной сборки она должна совпадать.
+        // Версия файла остаётся своей, из Cargo.toml.
+        println!("cargo::rerun-if-changed=../vesper/__init__.py");
+        let version = app_version()?;
         let mut res = winresource::WindowsResource::new();
         res.set_icon("../assets/icon.ico")
             .set("FileDescription", "Vesper: импорт из игры")
             .set("ProductName", "Vesper")
+            .set("ProductVersion", &version)
+            .set_version_info(winresource::VersionInfo::PRODUCTVERSION, packed_version(&version))
             .set("LegalCopyright", "MIT, github.com/SagDeap/vesper");
         res.compile()?;
     }
     Ok(())
+}
+
+/// `__version__` из vesper/__init__.py.
+fn app_version() -> io::Result<String> {
+    let text = fs::read_to_string("../vesper/__init__.py")?;
+    text.lines()
+        .find_map(|line| line.strip_prefix("__version__ = \"")?.split('"').next())
+        .map(str::to_owned)
+        .ok_or_else(|| io::Error::other("в vesper/__init__.py нет __version__"))
+}
+
+/// "2.0.0" -> 0x0002_0000_0000_0000 и т.д.: так версию хранит VS_FIXEDFILEINFO.
+fn packed_version(version: &str) -> u64 {
+    version
+        .split('.')
+        .take(4)
+        .enumerate()
+        .map(|(i, part)| part.parse::<u64>().unwrap_or(0) << (48 - 16 * i))
+        .sum()
 }

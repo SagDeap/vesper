@@ -42,7 +42,8 @@ If you skip the icons, they are loaded as you go.
 
 If you don't want to install anything, get `Vesper-<version>-portable.exe`: it keeps everything next to itself.
 
-Windows may warn you that the app is unknown, because the .exe is not signed yet.
+Windows may warn you that the app is unknown, because the .exe is not signed yet
+(how signing will work is in [Code signing policy](#code-signing-policy)).
 Click "More info", then "Run anyway".
 
 You don't need to update by hand: on startup Vesper checks for a new version and offers to install it,
@@ -189,6 +190,21 @@ Future plans are in [ROADMAP.md](ROADMAP.md), feel free to pick a task from ther
 - The next version's calendar from the livestream is a picture; it turns into bars once the events reach
   the in-game announcements. If HoYoverse changes the announcement format, the Events tab keeps showing
   the last downloaded data until a Vesper update.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+The application to SignPath Foundation is under review, so the files aren't signed yet. Signing will cover
+`Vesper.exe` (and the portable version), the `vesper-capture.exe` helper and the installer. GitHub Actions builds
+them straight from this repository ([release.yml](.github/workflows/release.yml)), and the maintainer approves
+every signing request by hand. The signature will name SignPath Foundation as the publisher.
+
+- Committers and reviewers: [SagDeap](https://github.com/SagDeap). Pull requests from other people are reviewed
+  before merging.
+- Approvers: [SagDeap](https://github.com/SagDeap).
+
+Privacy policy: Vesper doesn't collect data about you. Where it connects and why is in [PRIVACY.en.md](PRIVACY.en.md).
 
 ## License
 
