@@ -409,16 +409,19 @@ def build_enemies(en: dict, ru: dict, icons: dict, materials: dict) -> dict:
         e_ru = enemies_ru.get(e["id"], {})
         inv, inv_ru = e.get("investigation") or {}, e_ru.get("investigation") or {}
         name_en = inv.get("name") or e["name"]
+        img = icons.get(key, {})
+        icon = (img.get("filename_investigationIcon") if inv else "") or img.get("filename_icon", "")
         entry = enemies.setdefault(slug(name_en), {
             "name": inv_ru.get("name") or e_ru.get("name") or name_en,
             "name_en": name_en,
-            "icon": icons.get(key, {}).get("filename_investigationIcon" if inv else "filename_icon", ""),
+            "icon": icon,
             # раздел архива («Элитные враги») точнее enemyType: маги Бездны там элитные, а enemyType у них COMMON
             "elite": (inv.get("categoryType") or e.get("enemyType", "")).lower() == "elite",
             "family": e_ru.get("categoryText") or e.get("categoryText", ""),
             "family_en": e.get("categoryText", ""),
             "ids": [], "members": [], "members_en": [], "drops": {},
         })
+        entry["icon"] = entry["icon"] or icon
         if e["id"] not in entry["ids"]:
             entry["ids"].append(e["id"])
             entry["members"].append(e_ru.get("name") or e["name"])
