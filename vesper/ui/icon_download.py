@@ -23,6 +23,7 @@ def all_icon_names(gd: GameData) -> list[str]:
         names.append(c.icon)
         names.extend(c.talent_icons)
     names.extend(w.icon for w in gd.weapons.values())
+    names.extend(e.icon for e in gd.enemies.values())
     return list(dict.fromkeys(n for n in names if n))
 
 
@@ -46,7 +47,7 @@ class IconDownloadDialog(QDialog):
         lay.setContentsMargins(24, 22, 24, 20)
         lay.setSpacing(12)
         lay.addWidget(label(tr("Загрузка иконок"), "h1"))
-        lay.addWidget(label(tr("Скачаем иконки персонажей, оружия и материалов на диск, "
+        lay.addWidget(label(tr("Скачаем иконки персонажей, оружия, материалов и врагов на диск, "
                                "чтобы потом всё открывалось сразу и без интернета."), "muted", wrap=True))
         self.bar = QProgressBar()
         self.bar.setRange(0, max(1, self.total))

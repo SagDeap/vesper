@@ -168,6 +168,9 @@ EN_TEXTS: dict[str, str] = {
     "(бета)": "(beta)",
     "Подземелье: {days}": "Domain: {days}",
     "Где добыть:": "Where to get:",
+    "С кого фармить:": "Farm from:",
+    "элитный враг": "elite enemy",
+    "Разновидности:": "Variants:",
     "Со склада: {items}": "From inventory: {items}",
     "Не хватает: {n} ({items})": "Missing: {n} ({items})",
     "Нужно: {n}": "Needed: {n}",
@@ -496,8 +499,8 @@ EN_TEXTS: dict[str, str] = {
 
     # --- загрузка иконок (icon_download)
     "Загрузка иконок": "Downloading icons",
-    "Скачаем иконки персонажей, оружия и материалов на диск, чтобы потом всё открывалось сразу и без интернета.":
-        "Vesper will save character, weapon and material icons to disk, so everything opens instantly "
+    "Скачаем иконки персонажей, оружия, материалов и врагов на диск, чтобы потом всё открывалось сразу и без интернета.":
+        "Vesper will save character, weapon, material and enemy icons to disk, so everything opens instantly "
         "and works offline.",
     "Скачано {done} из {total}": "Downloaded {done} of {total}",
     " · не удалось: {n}": " · failed: {n}",
