@@ -21,6 +21,8 @@
   в `vesper/i18n_en.py`. `tests/test_i18n.py` упадёт, если перевода нет, поля `{...}` не совпадают
   или русская строка обошла `tr()`.
 - Пиши в стиле соседнего кода: плотность комментариев, имена, идиомы.
+- Коммиты начинаются с типа (Conventional Commits): `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `build:`,
+  `ci:`, `chore:`, `release:`, дальше по-русски. Что значит каждый - в CONTRIBUTING.md.
 - Меняешь расчёты, распределение или импорт - добавь или поправь тест в `tests/`. Тесты должны проходить.
 - Не коммить личные данные и сгенерированное: `user_data.json`, `cache/`, `vesper/data/beta.json`
   (данные беты из утечек), `vesper/data/beta_names_ru.json`, `build/`, `dist/`, `capture/target/`.
@@ -177,7 +179,7 @@ cd capture && cargo test --release --locked      # тесты помощника
 
 1. Поднять `__version__` в `vesper/__init__.py`: CI проверяет, что версия совпадает с тегом. Оттуда же берут
    версию продукта в свойствах exe `Vesper.spec` и `capture/build.rs` (для подписи она у всех exe одна).
-2. Отметить сделанное в ROADMAP.md, закоммитить, запушить.
+2. Отметить сделанное в ROADMAP.md, закоммитить (`release: X.Y.Z`), запушить.
 3. По желанию запустить `gh workflow run release.yml --ref main` без тега: сборка без релиза, файлы будут
    в артефактах. Так кнопки скачивания на сайте не останутся без файлов, если сборка упадёт.
 4. `gh release create vX.Y.Z --title "Vesper X.Y.Z" --notes-file ...`. GitHub Actions соберёт
