@@ -10,8 +10,9 @@ from ..allocate import AllocationResult
 from ..farming import BOSS, REVELATION, TALENT, WEALTH, WEAPON, WEEKLY, FarmTask, ResinPlan
 from ..gamedata import MORA, GameData
 from ..i18n import N_, plural, tr
+from ..readiness import Readiness
 from ..storage import UserState
-from .common import entry_object, material_tooltip
+from .common import days_text, entry_object, material_tooltip, readiness_badge, readiness_tip
 from .icons import IconStore
 from .result_tab import scroll_host
 from .theme import ACCENT, RED, TEXT, fmt_int, fmt_short
@@ -59,10 +60,6 @@ def rewards_text(n: int) -> str:
     return plural(n, "{n} награда|{n} награды|{n} наград")
 
 
-def days_text(n: int) -> str:
-    return plural(n, "{n} день|{n} дня|{n} дней")
-
-
 def resin_text(n: int) -> str:
     return tr("{n} смолы", n=fmt_int(n))
 
@@ -76,12 +73,14 @@ def passes_tip(task: FarmTask) -> str:
 
 class TodayTab(QWidget):
     changed = Signal()  # поменяли сервер или смолу в день - надо сохранить
+    new_day = Signal()  # на сервере начался новый день: «успеваете ли» на «Плане» тоже пора пересчитать
 
     def __init__(self, gd: GameData, state: UserState, icons: IconStore):
         super().__init__()
         self.gd, self.state, self.icons = gd, state, icons
         self._result: AllocationResult | None = None
         self._plan: ResinPlan | None = None
+        self._ready: dict[str, Readiness] = {}
         self._today = farming.server_weekday(state.server)
         self._day = self._today
 
@@ -215,6 +214,7 @@ class TodayTab(QWidget):
         else:
             self._update_subtitle()
             self._fill_days()
+        self.new_day.emit()
 
     def _on_resin_input(self, attr: str, value: int):
         setattr(self.state, attr, value)
@@ -223,8 +223,10 @@ class TodayTab(QWidget):
 
     # --- данные
 
-    def set_result(self, result: AllocationResult):
+    def set_result(self, result: AllocationResult, ready: dict[str, Readiness] | None = None):
+        """ready - успевают ли цели к своим молитвам (readiness.compute)."""
         self._result = result
+        self._ready = ready or {}
         self._plan = farming.farm_tasks(self.gd, result, self.state.allow_craft)
         self._reschedule()
 
@@ -470,6 +472,7 @@ class TodayTab(QWidget):
             lay.addWidget(label(tr("Смола не нужна") if done else "-", "metricValue"))
             if done:
                 lay.addWidget(label(tr("Всё, что добывается смолой, на план уже есть."), "muted", wrap=True))
+            self._deadlines(lay)
             lay.addStretch(1)
             return
 
@@ -495,6 +498,7 @@ class TodayTab(QWidget):
             lay.addWidget(label(f"≈ {weeks}", "metricValue"))
             lay.addWidget(label(tr("Только еженедельные боссы: {resin} смолы, каждого - раз в неделю.",
                                    resin=fmt_int(plan.resin)), "muted", wrap=True))
+        self._deadlines(lay)
         lay.addSpacing(6)
 
         for kind in (TALENT, WEAPON, BOSS, WEEKLY, WEALTH, REVELATION):
@@ -544,6 +548,33 @@ class TodayTab(QWidget):
         for text in notes:
             lay.addWidget(label(text, "faint", wrap=True))
         lay.addStretch(1)
+
+    def _deadlines(self, lay: QVBoxLayout):
+        """Цели, у которых известна молитва, в порядке плана: успеете ли нафармить к ней."""
+        rows = [(e, self._ready[e.uid]) for e in self.state.plan if e.uid in self._ready]
+        if not rows:
+            return
+        lay.addSpacing(6)
+        lay.addWidget(label(tr("К молитвам"), "faint"))
+        for entry, ready in rows:
+            obj = entry_object(self.gd, entry)
+            row = QFrame()
+            row.setObjectName("row")
+            row.setToolTip(readiness_tip(ready, self.state.server))
+            h = QHBoxLayout(row)
+            h.setContentsMargins(10, 6, 12, 6)
+            h.setSpacing(10)
+            icon = IconLabel(self.icons, 28)
+            h.addWidget(icon)
+            icon.set_icon(obj.icon, obj.rarity)
+            name = ElidedLabel(obj.name)
+            name.setStyleSheet("font-weight: 600;")
+            h.addWidget(name, 1)
+            text, color = readiness_badge(ready, self.state.server)
+            badge = label(text)
+            badge.setStyleSheet(f"color: {color}; font-weight: 600;")
+            h.addWidget(badge)
+            lay.addWidget(row)
 
     def _resin_row(self, icon_mid: int, title: str, subtitle: str, value: str, resin: str) -> QFrame:
         row = QFrame()

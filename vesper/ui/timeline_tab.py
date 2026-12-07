@@ -38,6 +38,7 @@ from ..i18n import N_, plural, tr
 from ..paths import CACHE_DIR
 from ..storage import UserState, planned
 from ..timeline import INFO, NEWS_EVENT, NOTICE, WISH, Banner, BetaBuild, Calendar, Event, Feed, NewsItem
+from .common import day_text
 from .icons import IconStore, _dpr, svg_icon, svg_pixmap
 from .images import ImageStore
 from .result_tab import scroll_host
@@ -46,15 +47,9 @@ from .widgets import Badge, ElidedLabel, FlowLayout, IconLabel, Segmented, Toggl
 
 UTC = timezone.utc
 BETA = "beta"  # записи о сборках беты в ленте новостей
-MONTHS = (N_("янв"), N_("фев"), N_("мар"), N_("апр"), N_("мая"), N_("июн"), N_("июл"), N_("авг"), N_("сен"),
-          N_("окт"), N_("ноя"), N_("дек"))
 NEWS_FILTERS = (("", N_("Все")), (NOTICE, N_("Уведомления")), (NEWS_EVENT, N_("События")), (INFO, N_("Информация")))
 NEWS_KINDS = {NOTICE: N_("Уведомление"), NEWS_EVENT: N_("Событие"), INFO: N_("Информация"), BETA: N_("Слив")}
 NEWS_SHOWN = 30
-
-
-def day_text(dt: datetime) -> str:
-    return tr("{day} {month}", day=dt.day, month=tr(MONTHS[dt.month - 1]))
 
 
 def when_text(dt: datetime) -> str:
@@ -567,6 +562,7 @@ class PictureDialog(QDialog):
 class TimelineTab(QWidget):
     changed = Signal()  # включили или выключили сливы - надо сохранить
     add_requested = Signal(str, str)  # «В план»: kind и key персонажа или оружия
+    feed_updated = Signal()  # скачали и сохранили свежую ленту: даты молитв для «успеваете ли»
 
     def __init__(self, gd: GameData, state: UserState, icons: IconStore):
         super().__init__()
@@ -658,6 +654,8 @@ class TimelineTab(QWidget):
             timeline.save_beta(self.folder / "beta.json", beta)
         except OSError:
             pass  # не сохранилось - в следующий раз скачаем заново
+        else:
+            self.feed_updated.emit()
         self._beta = beta
         if (feed.lang, feed.server) == self._key():
             self._feed, self._error = feed, ""
@@ -757,7 +755,7 @@ class TimelineTab(QWidget):
         if (cal := timeline.useful_calendar(feed, now)) is not None:
             self._calendar_card(cal)
         if self.state.show_leaks:
-            self._beta_card()
+            self._beta_card(feed, now)
         self._news_section()
         self.body.addStretch(1)
 
@@ -896,7 +894,7 @@ class TimelineTab(QWidget):
         texts.addStretch(1)
         row.addLayout(texts, 1)
 
-    def _beta_card(self):
+    def _beta_card(self, feed: Feed, now: datetime):
         frame, lay = card(16, 10)
         self.body.addWidget(frame)
         head = QHBoxLayout()
@@ -905,8 +903,15 @@ class TimelineTab(QWidget):
         head.addWidget(Badge(tr("слив"), ORANGE))
         head.addStretch(1)
         lay.addLayout(head)
-        lay.addWidget(label(tr("Из утечек бета-версии (nanoka.cc). Когда выйдут, неизвестно, до релиза всё может "
-                               "поменяться. Добавить их в план можно на экране «План»."), "faint", wrap=True))
+        note = tr("Из утечек бета-версии (nanoka.cc), до релиза всё может поменяться.")
+        if (guess := timeline.beta_release(feed, self.gd.beta_meta.get("live", ""), now)) is None:
+            note += " " + tr("Когда выйдут, неизвестно.")
+        else:  # та же примерная дата, что у беты в «успеваете ли» на «Плане»
+            date = day_text(timeline.local(guess.start, self.state.server))
+            note += " " + (tr("Скорее всего, выйдут с версией {version}, примерно {date}.", version=guess.version,
+                              date=date) if guess.version else
+                           tr("Скорее всего, выйдут со следующей версией, примерно {date}.", date=date))
+        lay.addWidget(label(note, "faint", wrap=True))
         chars = sorted((c for c in self.gd.characters.values() if c.beta), key=lambda c: (-c.rarity, c.name))
         weapons = sorted((w for w in self.gd.weapons.values() if w.beta), key=lambda w: (-w.rarity, w.name))
         if not chars and not weapons:

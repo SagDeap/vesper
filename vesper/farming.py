@@ -39,6 +39,21 @@ def server_weekday(server: str, now: datetime | None = None) -> int:
     return (now.astimezone(timezone.utc) + timedelta(hours=offset - RESET_HOUR)).weekday()
 
 
+def day_start(server: str, now: datetime | None = None) -> datetime:
+    """Когда начался текущий день на сервере (04:00 по серверу), в UTC."""
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    shift = timedelta(hours=SERVERS.get(server, SERVERS[DEFAULT_SERVER])[1] - RESET_HOUR)
+    day = (now + shift).date()
+    return datetime(day.year, day.month, day.day, tzinfo=timezone.utc) - shift
+
+
+def days_until(server: str, now: datetime, when: datetime) -> int:
+    """Сколько игровых дней, начиная с сегодняшнего, есть на фарм до when. Последний день считается,
+    если when застаёт больше его половины: молитва после обновления в 06:00 по UTC+8 на Европе
+    начинается в 23:00, и весь этот день ещё можно фармить."""
+    return max(0, math.floor((when - day_start(server, now)) / timedelta(days=1) + 0.5))
+
+
 def is_open(week: int, weekday: int) -> bool:
     """Открыто ли подземелье материала с группой дней week (1 - Пн/Чт, 2 - Вт/Пт, 3 - Ср/Сб)."""
     return weekday == 6 or weekday % 3 == week - 1

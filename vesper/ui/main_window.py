@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 from PySide6.QtCore import QLocale, QSize, Qt, QThread, QTimer, QUrl, Signal
@@ -23,7 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import __version__, app_update, auto_import, capture, i18n, updater
+from .. import __version__, app_update, auto_import, capture, i18n, readiness, timeline, updater
 from ..allocate import allocate
 from ..auto_import import STARTING, WatchStatus
 from ..gamedata import GameData
@@ -245,6 +246,8 @@ class MainWindow(QMainWindow):
         self.today.changed.connect(self._on_changed)
         self.timeline.changed.connect(self._on_changed)
         self.timeline.add_requested.connect(self.add_to_plan)
+        self.timeline.feed_updated.connect(self._recalc_timer.start)  # новые даты молитв для «успеваете ли»
+        self.today.new_day.connect(self._recalc_timer.start)
         self.inventory.import_requested.connect(self.open_import)
         self._go(max(current, 0))
         self._update_version_label()
@@ -482,10 +485,13 @@ class MainWindow(QMainWindow):
         for _, req in reqs:
             needs.update(req.materials)
             exp_needs[req.exp_kind] += req.exp
-        self.plan.set_result(result)
+        # даты молитв - из того, что уже скачала вкладка «События»: сеть ради значков не трогаем
+        feed = timeline.cached_feed(self.timeline.folder, i18n.language(), self.state.server)
+        ready = readiness.compute(self.gd, self.state, feed, datetime.now(timezone.utc))
+        self.plan.set_result(result, ready)
         self.inventory.set_plan_needs(dict(needs), dict(exp_needs))
         self.result.show_result(result)
-        self.today.set_result(result)
+        self.today.set_result(result, ready)
         self.timeline.plan_changed()
 
     # --- сохранение

@@ -179,6 +179,35 @@ EN_TEXTS: dict[str, str] = {
     "Не хватает: {n}": "Missing: {n}",
     "+{n} крафт": "+{n} craft",
 
+    # --- «успеваете ли» к молитве (common, plan_tab, today_tab)
+    "не хватит ~{n} дня|не хватит ~{n} дней|не хватит ~{n} дней": "~{n} day short|~{n} days short",
+    "успеете к {date}": "ready by {date}",
+    "успеете к ~{date}": "ready by ~{date}",
+    "успеете до {date}": "ready before {date}",
+    "Из беты: выйдет примерно {date}, с версией {version}.":
+        "From the beta: expected around {date}, with version {version}.",
+    "Из беты: выйдет примерно {date}, со следующей версией.":
+        "From the beta: expected around {date}, with the next version.",
+    "Дата примерная: версии выходят раз в 6 недель, а молитва может быть и во второй половине версии.":
+        "The date is approximate: versions come out every 6 weeks, and the banner may be in the second half.",
+    "{wish} уже идёт, до {date}.": "{wish} is running until {date}.",
+    "{wish} - с {date}.": "{wish} - from {date}.",
+    "На эту цель и всех, кто выше по приоритету, смола больше не нужна.":
+        "No more resin needed for this goal and everyone above it in priority.",
+    "Нафармить на эту цель и всех, кто выше по приоритету: ~{days}.":
+        "Farming for this goal and everyone above it in priority: ~{days}.",
+    "Без еженедельных боссов - ~{days}: их можно бить только раз в неделю.":
+        "Without weekly bosses - ~{days}: they can only be fought once a week.",
+    "Осталось только с еженедельных боссов, а их можно бить раз в неделю.":
+        "Only weekly boss drops are left, and those bosses can be fought once a week.",
+    "До конца молитвы: {days}.": "Until the banner ends: {days}.",
+    "До молитвы: {days}.": "Until the banner: {days}.",
+    "Чтобы успеть, поднимите цель выше в плане или тратьте больше смолы в день.":
+        "To make it, move the goal up in the plan or spend more resin per day.",
+    "Считается по смоле, как на экране «Сегодня»: враги и диковинки не в счёт.":
+        "Counted by resin, like on the Today tab: enemy drops and local specialties aren't included.",
+    "К молитвам": "For upcoming banners",
+
     # --- экран «План» (plan_tab)
     "Обычная атака": "Normal Attack",
     "Элементальный навык": "Elemental Skill",
@@ -458,10 +487,13 @@ EN_TEXTS: dict[str, str] = {
     "На HoYoLAB": "On HoYoLAB",
     "В бете {version}": "In beta {version}",
     "слив": "leak",
-    "Из утечек бета-версии (nanoka.cc). Когда выйдут, неизвестно, до релиза всё может поменяться. "
-    "Добавить их в план можно на экране «План».":
-        "From beta leaks (nanoka.cc). Release dates are unknown, and anything can change before release. "
-        "You can add them to your plan on the Plan tab.",
+    "Из утечек бета-версии (nanoka.cc), до релиза всё может поменяться.":
+        "From beta leaks (nanoka.cc), anything can change before release.",
+    "Когда выйдут, неизвестно.": "Release dates are unknown.",
+    "Скорее всего, выйдут с версией {version}, примерно {date}.":
+        "Most likely they'll come with version {version}, around {date}.",
+    "Скорее всего, выйдут со следующей версией, примерно {date}.":
+        "Most likely they'll come with the next version, around {date}.",
     "Бета ещё не загружена: Vesper скачивает её при запуске раз в сутки.":
         "The beta isn't loaded yet: Vesper downloads it at startup once a day.",
     "Новости": "News",

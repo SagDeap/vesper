@@ -445,6 +445,27 @@ def load_feed(path: Path) -> Feed | None:
         return None
 
 
+_FEEDS: dict[Path, tuple[float, Feed | None]] = {}
+
+
+def cached_feed(folder: Path, lang: str, server: str) -> Feed | None:
+    """Лента, которую последней скачала вкладка «События», без сети: для своего сервера, иначе для любого
+    (молитвы на серверах сдвинуты на часы). Язык - интерфейса: героев ищем по названиям из базы."""
+    own = feed_path(folder, lang, server)
+    others = sorted(p for p in folder.glob(f"feed_{lang}_*.json") if p != own) if folder.is_dir() else []
+    for path in (own, *others):
+        try:
+            mtime = path.stat().st_mtime
+        except OSError:
+            continue
+        hit = _FEEDS.get(path)
+        if hit is None or hit[0] != mtime:  # файл перечитываем, только если вкладка его обновила
+            hit = _FEEDS[path] = (mtime, load_feed(path))
+        if hit[1] is not None:
+            return hit[1]
+    return None
+
+
 def save_beta(path: Path, history: list[BetaBuild]) -> None:
     write_json(path, {"schema": SCHEMA, "builds": _dump([asdict(b) for b in history])})
 
@@ -536,3 +557,51 @@ def banner(ev: Event, gd: GameData) -> Banner:
     if main and all(o.kind == "weapon" for o in main):
         four += found(body, table(gd.weapons.values(), 4))
     return Banner(main, five, four)
+
+
+@dataclass
+class BannerDate:
+    """Когда цель плана появится на молитве."""
+
+    start: datetime
+    end: datetime | None = None  # у примерной даты конца нет
+    wish: str = ""  # короткое название молитвы; пусто - дата примерная, по графику версий (бета)
+    version: str = ""  # у примерной даты: какая версия ожидается, если известно
+
+    @property
+    def approx(self) -> bool:
+        return not self.wish
+
+
+VERSION_LENGTH = timedelta(days=42)  # версии выходят раз в 6 недель
+
+
+def beta_release(feed: Feed, live: str, now: datetime) -> BannerDate | None:
+    """Примерно когда выйдет бета: с обновлением до версии, следующей за той, что была на серверах, когда
+    собрали бету. В какой половине версии будет молитва, до объявлений неизвестно - берём начало версии."""
+    if not live or not any(v.name == live for v in feed.versions):
+        return None  # бета старше ленты или лента старше беты: не угадать
+    base = next(v for v in feed.versions if v.name == live)
+    nxt = next((v for v in feed.versions if version_key(v.name) > version_key(live)), None)
+    start = nxt.start if nxt else base.start + VERSION_LENGTH
+    if start <= now:
+        return None  # версия уже вышла, а база ещё старая: дата есть только в объявлениях молитв
+    name = nxt.name if nxt else ""
+    if not name and feed.calendar and version_key(feed.calendar.version) > version_key(live):
+        name = feed.calendar.version
+    return BannerDate(start, version=name)
+
+
+def banner_dates(feed: Feed, gd: GameData, now: datetime) -> dict[tuple[str, str], BannerDate]:
+    """Даты молитв для целей плана: (kind, key) -> дата. Берутся 5★ из заголовков текущих и объявленных молитв
+    (у молитвы хроник старые герои - не в счёт) и всё новое из беты: на молитве, иначе примерно по версии."""
+    out: dict[tuple[str, str], BannerDate] = {}
+    for ev in sorted((e for e in feed.events if e.kind == WISH and e.end > now), key=lambda e: e.start):
+        b = banner(ev, gd)
+        for obj in b.main + [o for o in b.featured if o.beta]:
+            out.setdefault((obj.kind, obj.key), BannerDate(ev.start, ev.end, ev.name))
+    if (guess := beta_release(feed, gd.beta_meta.get("live", ""), now)) is not None:
+        for obj in [*gd.characters.values(), *gd.weapons.values()]:
+            if obj.beta:
+                out.setdefault((obj.kind, obj.key), guess)
+    return out

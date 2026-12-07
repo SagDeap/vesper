@@ -2,16 +2,27 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
+from .. import timeline
 from ..allocate import EntryAllocation
 from ..calc import Requirements
 from ..gamedata import CHARACTER_EXP_ITEMS, MORA, WEAPON_EXP_ITEMS, Character, GameData, Weapon
-from ..i18n import tr
+from ..i18n import N_, plural, tr
+from ..readiness import Readiness
 from ..storage import PlanEntry, UserState
 from .icons import IconStore
-from .theme import BLUE, ELEMENT_COLORS, GREEN, MUTED, RED, fmt_int, fmt_short
+from .theme import BLUE, ELEMENT_COLORS, GREEN, MUTED, ORANGE, RED, fmt_int, fmt_short
 from .widgets import MaterialChip, label
+
+MONTHS = (N_("янв"), N_("фев"), N_("мар"), N_("апр"), N_("мая"), N_("июн"), N_("июл"), N_("авг"), N_("сен"),
+          N_("окт"), N_("ноя"), N_("дек"))
+
+
+def day_text(dt: datetime) -> str:
+    return tr("{day} {month}", day=dt.day, month=tr(MONTHS[dt.month - 1]))
 
 
 def entry_object(gd: GameData, entry: PlanEntry) -> Character | Weapon:
@@ -142,3 +153,45 @@ def page_header(title: str, subtitle: str) -> tuple[QHBoxLayout, QHBoxLayout]:
     actions.setSpacing(8)
     row.addLayout(actions)
     return row, actions
+
+# --- «успеваете ли» к молитве (readiness)
+
+def readiness_badge(r: Readiness, server: str) -> tuple[str, str]:
+    """Короткая надпись на карточке цели и её цвет: «успеете к 16 дек» или «не хватит ~3 дней»."""
+    if r.short:
+        return plural(r.short, "не хватит ~{n} дня|не хватит ~{n} дней|не хватит ~{n} дней"), ORANGE
+    date = day_text(timeline.local(r.deadline, server))
+    if r.started:
+        return tr("успеете до {date}", date=date), GREEN
+    return (tr("успеете к ~{date}", date=date) if r.date.approx else tr("успеете к {date}", date=date)), GREEN
+
+
+def readiness_tip(r: Readiness, server: str) -> str:
+    """Откуда дата и как посчитано: подсказка к надписи."""
+    date = day_text(timeline.local(r.deadline, server))
+    if r.date.approx:
+        lines = [tr("Из беты: выйдет примерно {date}, с версией {version}.", date=date, version=r.date.version)
+                 if r.date.version else tr("Из беты: выйдет примерно {date}, со следующей версией.", date=date),
+                 tr("Дата примерная: версии выходят раз в 6 недель, а молитва может быть и во второй половине версии.")]
+    elif r.started:
+        lines = [tr("{wish} уже идёт, до {date}.", wish=r.date.wish, date=date)]
+    else:
+        lines = [tr("{wish} - с {date}.", wish=r.date.wish, date=date)]
+    if not r.need:
+        lines.append(tr("На эту цель и всех, кто выше по приоритету, смола больше не нужна."))
+    else:
+        lines.append(tr("Нафармить на эту цель и всех, кто выше по приоритету: ~{days}.", days=days_text(r.need)))
+    if r.days < r.need:
+        lines.append(tr("Без еженедельных боссов - ~{days}: их можно бить только раз в неделю.",
+                        days=days_text(r.days)) if r.days else
+                     tr("Осталось только с еженедельных боссов, а их можно бить раз в неделю."))
+    left = days_text(r.left)
+    lines.append(tr("До конца молитвы: {days}.", days=left) if r.started else tr("До молитвы: {days}.", days=left))
+    if r.short:
+        lines.append(tr("Чтобы успеть, поднимите цель выше в плане или тратьте больше смолы в день."))
+    lines.append(tr("Считается по смоле, как на экране «Сегодня»: враги и диковинки не в счёт."))
+    return "\n".join(lines)
+
+
+def days_text(n: int) -> str:
+    return plural(n, "{n} день|{n} дня|{n} дней")

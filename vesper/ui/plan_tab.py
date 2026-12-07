@@ -27,8 +27,18 @@ from ..allocate import AllocationResult, EntryAllocation
 from ..calc import MAX_TALENT, TALENT_CAPS, ascension_phase, can_ascend, max_level
 from ..gamedata import GameData
 from ..i18n import N_, tr
+from ..readiness import Readiness
 from ..storage import PlanEntry, UserState, add_to_plan, new_entry, requirements_for
-from .common import build_chips, coverage, element_color, entry_object, entry_summary, page_header
+from .common import (
+    build_chips,
+    coverage,
+    element_color,
+    entry_object,
+    entry_summary,
+    page_header,
+    readiness_badge,
+    readiness_tip,
+)
 from .icons import IconStore, svg_icon, svg_pixmap
 from .pickers import pick_character, pick_weapon, stars
 from .theme import (
@@ -77,6 +87,7 @@ class CardInfo:
     indent: bool
     coverage: float | None
     missing: int
+    ready: tuple[str, str] | None = None  # «успеете к 16 дек» или «не хватит ~3 дней» и цвет
 
 
 class PlanDelegate(QStyledItemDelegate):
@@ -170,13 +181,19 @@ class PlanDelegate(QStyledItemDelegate):
         summary = fm.elidedText(info.summary, Qt.TextElideMode.ElideRight, int(r.right() - 16 - x))
         p.drawText(QRectF(x, r.top() + 36, r.right() - 16 - x, 18), Qt.AlignmentFlag.AlignVCenter, summary)
 
-        # прогресс
+        # прогресс, справа - успеваете ли к молитве
         bar = QRectF(x, r.bottom() - 22, r.right() - 70 - x, 6)
         if info.enabled and info.coverage is not None:
+            done = info.coverage >= 1
+            text = tr("✓ всё есть") if done else f"{round(info.coverage * 100)}%"
+            f.setPointSizeF(8.5)
+            f.setBold(True)
+            if info.ready:
+                pill = self._ready_pill(p, option, info.ready, r.right() - 14, bar.center().y())
+                bar.setRight(min(bar.right(), pill.left() - 18 - QFontMetrics(f).horizontalAdvance(text)))
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(SURFACE_2 if not selected else BG))
             p.drawRoundedRect(bar, 3, 3)
-            done = info.coverage >= 1
             fill = QRectF(bar.left(), bar.top(), max(6, bar.width() * info.coverage), bar.height())
             if done:
                 p.setBrush(QColor(GREEN))
@@ -186,12 +203,9 @@ class PlanDelegate(QStyledItemDelegate):
                 g.setColorAt(1, QColor(ACCENT_2))
                 p.setBrush(g)
             p.drawRoundedRect(fill, 3, 3)
-            f.setPointSizeF(8.5)
-            f.setBold(True)
             p.setFont(f)
             p.setPen(QColor(GREEN if done else (TEXT if info.coverage >= 0.5 else RED)))
-            text = tr("✓ всё есть") if done else f"{round(info.coverage * 100)}%"
-            p.drawText(QRectF(bar.right() + 6, bar.top() - 7, 60, 20), Qt.AlignmentFlag.AlignVCenter, text)
+            p.drawText(QRectF(bar.right() + 6, bar.top() - 7, 80, 20), Qt.AlignmentFlag.AlignVCenter, text)
         elif not info.enabled:
             p.setPen(QColor(FAINT))
             p.drawText(QRectF(x, bar.top() - 7, 200, 20), Qt.AlignmentFlag.AlignVCenter, tr("не участвует в расчёте"))
@@ -205,6 +219,25 @@ class PlanDelegate(QStyledItemDelegate):
         p.setBrush(QColor("#ffffff" if info.enabled else "#c9cede"))
         p.drawEllipse(QRectF(t.left() + (18 if info.enabled else 2), t.top() + 2, 16, 16))
         p.restore()
+
+    @staticmethod
+    def _ready_pill(p: QPainter, option, ready: tuple[str, str], right: float, cy: float) -> QRectF:
+        """Плашка «успеете к …» прижата вправо к right, по центру cy. Возвращает, где нарисована."""
+        text, color = ready
+        f = QFont(option.font)
+        f.setPointSizeF(8)
+        f.setBold(True)
+        w = QFontMetrics(f).horizontalAdvance(text) + 16
+        rect = QRectF(right - w, cy - 9, w, 18)
+        bg = QColor(color)
+        bg.setAlphaF(0.16)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(bg)
+        p.drawRoundedRect(rect, 9, 9)
+        p.setFont(f)
+        p.setPen(QColor(color))
+        p.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
+        return rect
 
     def editorEvent(self, event, model, option, index):
         if event.type() == QEvent.Type.MouseButtonRelease:
@@ -613,6 +646,7 @@ class PlanTab(QWidget):
         super().__init__()
         self.gd, self.state, self.icons = gd, state, icons
         self._result: AllocationResult | None = None
+        self._ready: dict[str, Readiness] = {}
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(28, 24, 28, 20)
@@ -678,6 +712,7 @@ class PlanTab(QWidget):
             return None
         obj = entry_object(self.gd, entry)
         alloc = self._result.entry(uid) if self._result and entry.enabled else None
+        ready = self._ready.get(uid) if entry.enabled else None
         return CardInfo(
             pos=self.state.plan.index(entry) + 1,
             name=obj.name,
@@ -687,6 +722,7 @@ class PlanTab(QWidget):
             indent=entry.kind == "weapon" and entry.owner is not None,
             coverage=coverage(alloc) if alloc else None,
             missing=alloc.missing_count if alloc else 0,
+            ready=readiness_badge(ready, self.state.server) if ready else None,
         )
 
     def rebuild(self, select_uid: str | None = None):
@@ -702,6 +738,7 @@ class PlanTab(QWidget):
             set_item_icon(self.icons, item, obj.icon, obj.rarity, 60)
             self.list.addItem(item)
         self.list.blockSignals(False)
+        self._update_tips()
         row = next((i for i, e in enumerate(self.state.plan) if e.uid == select_uid), 0 if self.state.plan else -1)
         self.list.setCurrentRow(row)
         self._on_select()
@@ -710,11 +747,20 @@ class PlanTab(QWidget):
         item = self.list.currentItem()
         return self.state.entry(item.data(UID)) if item else None
 
-    def set_result(self, result: AllocationResult):
+    def set_result(self, result: AllocationResult, ready: dict[str, Readiness] | None = None):
+        """ready - успевают ли цели к своим молитвам (readiness.compute), у кого дата известна."""
         self._result = result
+        self._ready = ready or {}
+        self._update_tips()
         self.list.viewport().update()
         entry = self.current_entry()
         self.editor.set_allocation(result.entry(entry.uid) if entry else None)
+
+    def _update_tips(self):
+        for i in range(self.list.count()):
+            item = self.list.item(i)
+            ready = self._ready.get(item.data(UID))
+            item.setToolTip(readiness_tip(ready, self.state.server) if ready else "")
 
     # --- действия
 
