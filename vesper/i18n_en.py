@@ -690,6 +690,16 @@ EN_TEXTS: dict[str, str] = {
     "{name} {old} → {new}": "{name} {old} → {new}",
     "{name}: таланты {old} → {new}": "{name}: talents {old} → {new}",
     "и ещё {n}": "and {n} more",
+    # плашка «По плану:» живого склада (plan_news.py)
+    "атаку": "attack",
+    "навык": "skill",
+    "взрыв": "burst",
+    "{name} - хватает на всю цель": "{name} - enough for the whole goal",
+    "{name} - хватает на уровень {level}": "{name} - enough for level {level}",
+    "{name} - хватает на {talent} до {level}": "{name} - enough for {talent} up to {level}",
+    "{name} - остался {n} забег|{name} - осталось {n} забега|{name} - осталось {n} забегов":
+        "{name} - {n} run left|{name} - {n} runs left",
+    "{name} - хватает на весь план": "{name} - enough for the whole plan",
     "Автоимпорт уже слушает игру: просто войдите в мир, и склад с уровнями обновятся сами. "
     "Ниже можно загрузить файл GOOD.":
         "Auto-import is already listening to the game: just enter the world, and your inventory and levels "

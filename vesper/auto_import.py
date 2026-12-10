@@ -190,8 +190,20 @@ def plan_progress(state: UserState) -> dict[str, Progress]:
     return {e.uid: _progress(e) for e in state.plan}
 
 
-def _level(level: int, ascended: bool) -> str:
+def level_text(level: int, ascended: bool) -> str:
     return f"{level}+" if ascended else str(level)
+
+
+def progress_change(gd: GameData, entry: PlanEntry, old: Progress) -> str | None:
+    """«Гань Юй 80 → 90» или «Гань Юй: таланты 6/8/9 → 6/8/10». None - не поменялось."""
+    new = _progress(entry)
+    if old == new:
+        return None
+    name = (gd.characters if entry.kind == "character" else gd.weapons)[entry.key].name
+    if old[:2] != new[:2]:
+        return tr("{name} {old} → {new}", name=name, old=level_text(*old[:2]), new=level_text(*new[:2]))
+    return tr("{name}: таланты {old} → {new}", name=name, old="/".join(map(str, old[2])),
+              new="/".join(map(str, new[2])))
 
 
 def resin_counts(state: UserState) -> tuple[int, int]:
@@ -216,18 +228,8 @@ def summarize(gd: GameData, inventory_before: dict[int, int], plan_before: dict[
                                   resin_before, resin_counts(state)):
             if old != new:
                 parts.append(tr(text, old=old, new=new))
-    names = []
-    for e in state.plan:
-        old = plan_before.get(e.uid)
-        new = _progress(e)
-        if old is None or old == new:
-            continue
-        name = (gd.characters if e.kind == "character" else gd.weapons)[e.key].name
-        if old[:2] != new[:2]:
-            names.append(tr("{name} {old} → {new}", name=name, old=_level(*old[:2]), new=_level(*new[:2])))
-        else:
-            names.append(tr("{name}: таланты {old} → {new}", name=name, old="/".join(map(str, old[2])),
-                            new="/".join(map(str, new[2]))))
+    names = [text for e in state.plan if e.uid in plan_before
+             and (text := progress_change(gd, e, plan_before[e.uid]))]
     parts += names[:2]
     if len(names) > 2:
         parts.append(tr("и ещё {n}", n=len(names) - 2))
