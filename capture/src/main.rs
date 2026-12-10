@@ -8,6 +8,7 @@
 
 mod export;
 #[cfg_attr(not(windows), allow(dead_code))]
+mod live;
 mod live_dump;
 mod logging;
 mod matchers;

@@ -181,15 +181,62 @@ pub(crate) mod fixtures {
         GameCommand { command_id: id, header_len: header.len() as u16, data_len: body.len() as u32, proto_data }
     }
 
-    fn bytes_field(number: u32, bytes: &[u8], out: &mut Vec<u8>) {
-        out.push((number << 3 | 2) as u8);
-        let mut len = bytes.len();
-        while len >= 0x80 {
-            out.push((len as u8) | 0x80);
-            len >>= 7;
+    pub fn varint(mut v: u64, out: &mut Vec<u8>) {
+        while v >= 0x80 {
+            out.push((v as u8) | 0x80);
+            v >>= 7;
         }
-        out.push(len as u8);
+        out.push(v as u8);
+    }
+
+    pub fn field_varint(number: u32, value: u64, out: &mut Vec<u8>) {
+        varint(u64::from(number) << 3, out);
+        varint(value, out);
+    }
+
+    pub fn field_bytes(number: u32, bytes: &[u8], out: &mut Vec<u8>) {
+        varint(u64::from(number) << 3 | 2, out);
+        varint(bytes.len() as u64, out);
         out.extend_from_slice(bytes);
+    }
+
+    /// Предмет склада с Material, как в изменениях склада.
+    pub fn material_item(id: u32, guid: u64, count: u32) -> Vec<u8> {
+        use auto_artifactarium::r#gen::protos::Material;
+        let mut item = Item::new();
+        item.item_id = id;
+        item.guid = guid;
+        let mut m = Material::new();
+        m.count = count;
+        item.set_material(m);
+        item.write_to_bytes().unwrap()
+    }
+
+    /// Оружие целиком, как оно приходит после улучшения.
+    pub fn weapon_item(id: u32, guid: u64, level: u32, promote: u32) -> Vec<u8> {
+        use auto_artifactarium::r#gen::protos::{Equip, Weapon};
+        let mut weapon = Weapon::new();
+        weapon.level = level;
+        weapon.promote_level = promote;
+        let mut equip = Equip::new();
+        equip.set_weapon(weapon);
+        let mut item = Item::new();
+        item.item_id = id;
+        item.guid = guid;
+        item.set_equip(equip);
+        item.write_to_bytes().unwrap()
+    }
+
+    /// Запись карты свойств игрока {1: ключ, 2: PropValue}.
+    pub fn player_prop(key: u32, value: i64) -> Vec<u8> {
+        use auto_artifactarium::r#gen::protos::PropValue;
+        let mut p = PropValue::new();
+        p.type_ = key;
+        p.val = value;
+        let mut entry = Vec::new();
+        field_varint(1, u64::from(key), &mut entry);
+        field_bytes(2, &p.write_to_bytes().unwrap(), &mut entry);
+        entry
     }
 
     pub fn store(count: u32) -> Vec<u8> {
@@ -202,7 +249,7 @@ pub(crate) mod fixtures {
             let mut m = Material::new();
             m.count = 5;
             item.set_material(m);
-            bytes_field(2, &item.write_to_bytes().unwrap(), &mut body);
+            field_bytes(2, &item.write_to_bytes().unwrap(), &mut body);
         }
         body
     }
@@ -218,7 +265,7 @@ pub(crate) mod fixtures {
             p.type_ = 4001;
             p.val = 80;
             a.prop_map.insert(4001, p);
-            bytes_field(6, &a.write_to_bytes().unwrap(), &mut body);
+            field_bytes(6, &a.write_to_bytes().unwrap(), &mut body);
         }
         body
     }
