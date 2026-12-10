@@ -345,8 +345,8 @@ fn capture(
         }
         if let Some(watch) = watch.as_mut() {
             if let Some(done) = watch.take_complete(now) {
-                log_session(logger, &done);
-                match save_result(args, db, &done) {
+                log_session(logger, &done.session);
+                match save_result(args, db, &done.session) {
                     Ok(mut event) => {
                         event["n"] = json!(watch.captures());
                         status.emit(event);
@@ -362,7 +362,7 @@ fn capture(
         match pktmon.next_packet_timeout(Duration::from_millis(200)) {
             Ok(packet) => {
                 let frame = ethernet_frame(&packet.payload);
-                let direction = dump.as_ref().and_then(|_| live_dump::direction(&frame));
+                let direction = live_dump::direction(&frame);
                 if let Some(dump) = dump.as_mut() {
                     dump.frame(packet.component_id, &frame);
                 }
@@ -375,7 +375,7 @@ fn capture(
                             logger.info("дамп упал на одной команде, пропускаем её");
                         }
                         let mut events = match watch.as_mut() {
-                            Some(watch) => watch.feed(game_packet, now),
+                            Some(watch) => watch.feed(game_packet, direction, now),
                             None => session.feed(game_packet, now),
                         };
                         if sniffer.key_search_failed() && !launch_seen {
@@ -486,7 +486,7 @@ fn replay(args: &Args, path: &Path, status: &mut Status, logger: &Logger) -> Out
         match catch_unwind(AssertUnwindSafe(|| sniffer.receive_packet(bytes))) {
             Ok(Some(packet)) => {
                 dump.observe(&packet, direction, now);
-                let mut events = watch.feed(packet, now);
+                let mut events = watch.feed(packet, direction, now);
                 if sniffer.key_search_failed() {
                     events.extend(watch.missed_launch()); // запуск игры в записи не виден, считаем, что не застали
                 }
@@ -494,7 +494,7 @@ fn replay(args: &Args, path: &Path, status: &mut Status, logger: &Logger) -> Out
                     status.emit(event);
                 }
                 if let Some(done) = watch.take_complete(now) {
-                    log_session(logger, &done);
+                    log_session(logger, &done.session);
                     status.emit(json!({"event": "done", "n": watch.captures()}));
                 }
             }
