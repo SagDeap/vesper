@@ -7,7 +7,7 @@ from datetime import datetime
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
-from ..auto_import import FAILED, OFF, PROBLEM, READING, WAITING, WatchStatus
+from ..auto_import import FAILED, LIVE, LOST, OFF, PROBLEM, READING, WAITING, WatchStatus, updated_ago
 from ..i18n import tr
 from .theme import ACCENT, BORDER_2, FAINT, GREEN, MUTED, ORANGE, RED, SURFACE_2, TEXT
 from .widgets import Toggle, label
@@ -44,20 +44,22 @@ class AutoImportPanel(QWidget):
         lay.addWidget(self.status)
         self.status.setVisible(False)
 
-    def show_status(self, status: WatchStatus, updated_at: datetime | None) -> None:
+    def show_status(self, status: WatchStatus, updated_at: datetime | None, now: datetime | None = None) -> None:
         if status.kind == OFF or not self.toggle.isChecked():
             self.status.setVisible(False)
             return
         if status.kind == FAILED:
             html = (f"<span style='color:{RED}'>{status.text}</span><br>"
                     f"<a style='color:{ACCENT}' href='retry'>{tr('запустить снова')}</a>")
-        elif status.kind == PROBLEM:
+        elif status.kind in (PROBLEM, LOST):
             html = f"<span style='color:{ORANGE}'>{DOT} {status.text}</span>"
         else:
-            color = {WAITING: GREEN, READING: ACCENT}.get(status.kind, FAINT)
+            color = {WAITING: GREEN, READING: ACCENT, LIVE: GREEN}.get(status.kind, FAINT)
             html = f"<span style='color:{color}'>{DOT}</span> {status.text}"
             if status.kind == WAITING and updated_at is not None:
                 html += "<br>" + tr("обновлено в {time}", time=updated_at.strftime("%H:%M"))
+        if status.kind in (LIVE, LOST) and updated_at is not None:
+            html += "<br>" + updated_ago(updated_at, now or datetime.now())
         self.status.setText(html)
         self.status.setToolTip(status.detail)
         self.status.setVisible(True)

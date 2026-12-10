@@ -91,6 +91,9 @@ class InventoryTab(QWidget):
         import_btn.clicked.connect(self.import_requested.emit)
         actions.addWidget(import_btn)
         lay.addLayout(head)
+        self.live_note = label(tr("Склад живой: правки руками заменит игра."), "muted")
+        lay.addWidget(self.live_note)
+        self.live_note.setVisible(False)
 
         bar = QHBoxLayout()
         bar.setSpacing(10)
@@ -169,10 +172,16 @@ class InventoryTab(QWidget):
 
     def reload_values(self):
         for mid, cell in self.cells.items():
-            cell.spin.blockSignals(True)
-            cell.spin.setValue(self.state.inventory.get(mid, 0))
-            cell.spin.blockSignals(False)
+            if not cell.spin.hasFocus():  # человек как раз вводит число: живая пачка его не перебивает
+                cell.spin.blockSignals(True)
+                cell.spin.setValue(self.state.inventory.get(mid, 0))
+                cell.spin.blockSignals(False)
             cell.set_need(self._needs.get(mid, 0))
+
+    def set_live(self, on: bool):
+        """Склад живой: правки руками продержатся только до следующего изменения в игре."""
+        if self.live_note.isVisibleTo(self) != on:
+            self.live_note.setVisible(on)
 
     def set_plan_needs(self, needs: dict[int, int], exp_needs: dict[str, int]):
         """needs - сколько каждого материала требует весь план (без учёта склада)."""

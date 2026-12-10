@@ -679,6 +679,8 @@ EN_TEXTS: dict[str, str] = {
     "обновлён {n} с назад": "updated {n} s ago",
     "обновлён {n} мин назад": "updated {n} min ago",
     "обновлён в {time}": "updated at {time}",
+    "Склад живой: правки руками заменит игра.": "The inventory is live: the game will overwrite manual edits.",
+    "По плану:": "For your plan:",
     "запустить снова": "start again",
     "перезапустите игру": "restart the game",
     "Vesper не застал первый вход в мир после запуска игры, а ключ шифрования игра получает "
