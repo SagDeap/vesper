@@ -2,7 +2,8 @@
 как ручной импорт. Здесь всё без Qt: запуск и опрос помощника, строка статуса и сводка изменений.
 
 Помощник запускается с --watch (capture/README.md): после каждого входа он заново пишет result.json
-и выдаёт событие done с номером захвата. Новый номер - значит, пора применить файл.
+и выдаёт событие done с номером, а посреди игры так же отдаёт пачки изменений (live, живой склад).
+Номер у входов и пачек общий: новый номер - значит, пора применить файл.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from .i18n import N_, fmt_short, plural, tr
 from .storage import PlanEntry, UserState
 
 OFF, STARTING, WAITING, READING, PROBLEM, FAILED = "off", "starting", "waiting", "reading", "problem", "failed"
+LIVE, LOST = "live", "lost"  # склад живой; поток изменений оборвался, склад мог отстать
 
 
 @dataclass
@@ -27,41 +29,95 @@ class WatchStatus:
     detail: str = ""  # подробно, для подсказки
 
 
+class WatchTracker:
+    """Что показать, пока помощник работает. События подаются по мере прихода, так что опрос раз в секунду
+    не перечитывает всё с начала, даже если игра идёт часами. Проблема держится, пока её не снимет следующее
+    событие: новый вход снимает «перезапустите» и «не прочиталось», появившийся трафик - «трафика не видно»."""
+
+    def __init__(self):
+        self.capturing = False
+        self.phase = WAITING  # WAITING, READING, LIVE или LOST
+        self.problem = ""
+        self.loss = False
+        self.last_n = 0  # последний номер записи result.json: вход или живая пачка
+        self.last_login_n = 0  # последний номер входа (done)
+
+    def update(self, events: list[dict]) -> None:
+        for e in events:
+            name = e["event"]
+            if name == "capturing":
+                self.capturing = True
+            elif name in ("login", "decrypted"):
+                self.phase, self.problem = READING, ""
+            elif name == "done":
+                self.phase, self.problem = LIVE, ""
+                self.last_n = self.last_login_n = max(self.last_n, e.get("n", 0))
+            elif name == "live":
+                self.last_n = max(self.last_n, e.get("n", 0))
+            elif name == "live_lost" and self.phase == LIVE:
+                self.phase = LOST
+            elif name == "no_data":
+                self.phase, self.problem, self.loss = WAITING, name, bool(e.get("packet_loss"))
+            elif name in ("need_relogin", "no_traffic"):
+                self.problem = name
+            if name in ("traffic", "game_closed") and self.problem == "no_traffic":
+                self.problem = ""
+            if name == "game_closed" and self.phase in (LIVE, LOST):
+                self.phase = WAITING
+
+    def status(self) -> WatchStatus:
+        if not self.capturing:
+            return WatchStatus(STARTING, tr("запускаю захват…"))
+        if self.problem == "need_relogin":
+            return WatchStatus(PROBLEM, tr("перезапустите игру"),
+                               tr("Vesper не застал первый вход в мир после запуска игры, а ключ шифрования игра получает "
+                                  "только при нём. Перезаход через меню Паймон не поможет: закройте игру целиком "
+                                  "и запустите снова, данные подтянутся сами."))
+        if self.problem == "no_data":
+            hint = tr(" Ещё Windows теряла пакеты, это тоже могло помешать.") if self.loss else ""
+            return WatchStatus(PROBLEM, tr("данные не прочитались"),
+                               tr("Вход в игру видно, а склад прочитать не вышло. Скорее всего, игра обновилась и "
+                                  "помощнику нужно обновление. Vesper попробует снова при следующем входе.") + hint)
+        if self.problem == "no_traffic":
+            return WatchStatus(PROBLEM, tr("трафика игры не видно"),
+                               tr("Игра запущена, но её пакеты до сетевой карты не доходят. Почти всегда это VPN "
+                                  "или прокси: выключите его или уберите из него GenshinImpact.exe."))
+        if self.phase == READING:
+            return WatchStatus(READING, tr("читаю данные…"))
+        if self.phase == LIVE:
+            return WatchStatus(LIVE, tr("склад живой"),
+                               tr("Пока вы играете, склад, мора, уровни и таланты обновляются сами. "
+                                  "Правки склада руками заменит игра."))
+        if self.phase == LOST:
+            return WatchStatus(LOST, tr("склад мог отстать"),
+                               tr("Windows потеряла пакет игры, и изменения перестали доходить. Перезайдите через "
+                                  "меню Паймон, и склад снова станет живым."))
+        return WatchStatus(WAITING, tr("ждёт входа в мир"))
+
+
 def watch_status(events: list[dict]) -> WatchStatus:
-    """Что показать, пока помощник работает. Проблема держится, пока её не снимет следующее событие:
-    новый вход снимает «перезайдите» и «не прочиталось», появившийся трафик - «трафика не видно»."""
-    if not any(e["event"] == "capturing" for e in events):
-        return WatchStatus(STARTING, tr("запускаю захват…"))
-    reading, problem, loss = False, "", False
-    for e in events:
-        name = e["event"]
-        if name in ("login", "decrypted"):
-            reading, problem = True, ""
-        elif name == "done":
-            reading, problem = False, ""
-        elif name == "no_data":
-            reading, problem, loss = False, name, bool(e.get("packet_loss"))
-        elif name in ("need_relogin", "no_traffic"):
-            problem = name
-        elif name in ("traffic", "game_closed") and problem == "no_traffic":
-            problem = ""
-    if problem == "need_relogin":
-        return WatchStatus(PROBLEM, tr("перезапустите игру"),
-                           tr("Vesper не застал первый вход в мир после запуска игры, а ключ шифрования игра получает "
-                              "только при нём. Перезаход через меню Паймон не поможет: закройте игру целиком "
-                              "и запустите снова, данные подтянутся сами."))
-    if problem == "no_data":
-        hint = tr(" Ещё Windows теряла пакеты, это тоже могло помешать.") if loss else ""
-        return WatchStatus(PROBLEM, tr("данные не прочитались"),
-                           tr("Вход в игру видно, а склад прочитать не вышло. Скорее всего, игра обновилась и "
-                              "помощнику нужно обновление. Vesper попробует снова при следующем входе.") + hint)
-    if problem == "no_traffic":
-        return WatchStatus(PROBLEM, tr("трафика игры не видно"),
-                           tr("Игра запущена, но её пакеты до сетевой карты не доходят. Почти всегда это VPN "
-                              "или прокси: выключите его или уберите из него GenshinImpact.exe."))
-    if reading:
-        return WatchStatus(READING, tr("читаю данные…"))
-    return WatchStatus(WAITING, tr("ждёт входа в мир"))
+    tracker = WatchTracker()
+    tracker.update(events)
+    return tracker.status()
+
+
+def updated_ago(updated_at: datetime, now: datetime) -> str:
+    """Когда склад обновился в последний раз: для строки под тумблером, она перерисовывается раз в секунду."""
+    seconds = (now - updated_at).total_seconds()
+    if seconds < 10:
+        return tr("обновлён только что")
+    if seconds < 60:
+        return tr("обновлён {n} с назад", n=int(seconds))
+    if seconds < 3600:
+        return tr("обновлён {n} мин назад", n=int(seconds // 60))
+    return tr("обновлён в {time}", time=updated_at.strftime("%H:%M"))
+
+
+@dataclass
+class Update:
+    """Свежий result.json: data - GOOD целиком, live - это живая пачка, а не вход в мир."""
+    data: dict
+    live: bool
 
 
 class AutoImport:
@@ -76,6 +132,7 @@ class AutoImport:
         self._leaving: list[capture.CaptureRun] = []  # остановленные, ждут выхода
         self._pending = False  # просили запустить, пока старый помощник ещё выходит
         self._last_n = 0
+        self._tracker = WatchTracker()
 
     @property
     def running(self) -> bool:
@@ -113,7 +170,7 @@ class AutoImport:
         if self.failure is not None:
             run.cleanup()
             return False
-        self.run, self._last_n = run, 0
+        self.run, self._last_n, self._tracker = run, 0, WatchTracker()
         return True
 
     def stop(self) -> None:
@@ -124,26 +181,28 @@ class AutoImport:
             self._leaving.append(self.run)
             self.run = None
 
-    def poll(self, hwnd: int = 0) -> dict | None:
-        """Свежий результат, если с прошлого раза был новый вход в мир. Если их было несколько,
-        в файле уже последний."""
+    def poll(self, hwnd: int = 0) -> Update | None:
+        """Свежий результат, если с прошлого раза был вход в мир или живая пачка. Если их было несколько,
+        в файле уже последний, а live=True, только если входа среди них не было."""
         self._reap()
         if self._pending and not self._leaving:
             self.start(hwnd)
         run = self.run
         if run is None:
             return None
-        run.poll()
+        new = run.poll()
         code = run.exit_code()
         if code is not None:
-            run.poll()  # события, дописанные перед выходом
+            new += run.poll()  # события, дописанные перед выходом
+        self._tracker.update(new)
         result = None
-        last = max((e.get("n", 0) for e in run.events if e["event"] == "done"), default=0)
-        if last > self._last_n:
-            self._last_n = last
-            result = run.result()
-            if result is not None:
+        if self._tracker.last_n > self._last_n:
+            live = self._tracker.last_login_n <= self._last_n
+            self._last_n = self._tracker.last_n
+            data = run.result()
+            if data is not None:
                 self.updated_at = datetime.now()
+                result = Update(data, live)
         if code is not None:  # остановленные уже в _leaving, так что любой выход здесь - неожиданный
             self.failure = capture.explain(code, run) or capture.Failure(
                 tr("Помощник завершился с ошибкой"),
@@ -157,7 +216,7 @@ class AutoImport:
             return WatchStatus(FAILED, self.failure.title, self.failure.text)
         if self.run is None:
             return WatchStatus(STARTING, tr("запускаю захват…")) if self._pending else WatchStatus(OFF, "")
-        return watch_status(self.run.events)
+        return self._tracker.status()
 
     def shutdown(self, wait: float = 3.0) -> None:
         """Vesper закрывается: просим помощника выйти (он вернёт RSC) и недолго ждём."""
@@ -204,6 +263,12 @@ def progress_change(gd: GameData, entry: PlanEntry, old: Progress) -> str | None
         return tr("{name} {old} → {new}", name=name, old=level_text(*old[:2]), new=level_text(*new[:2]))
     return tr("{name}: таланты {old} → {new}", name=name, old="/".join(map(str, old[2])),
               new="/".join(map(str, new[2])))
+
+
+def plan_signature(state: UserState) -> tuple:
+    """Цели плана без склада: если подпись не поменялась, «План» можно не пересобирать."""
+    return tuple((e.uid, e.enabled, e.cur_level, e.cur_ascended, e.tgt_level, e.tgt_ascended,
+                  tuple(map(tuple, e.talents))) for e in state.plan)
 
 
 def resin_counts(state: UserState) -> tuple[int, int]:

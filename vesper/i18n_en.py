@@ -665,6 +665,20 @@ EN_TEXTS: dict[str, str] = {
     "ждёт входа в мир": "waiting for login",
     "читаю данные…": "reading the data…",
     "обновлено в {time}": "updated at {time}",
+    "склад живой": "inventory is live",
+    "Пока вы играете, склад, мора, уровни и таланты обновляются сами. "
+    "Правки склада руками заменит игра.":
+        "While you play, your inventory, Mora, levels and talents update on their own. "
+        "The game will overwrite manual inventory edits.",
+    "склад мог отстать": "inventory may be behind",
+    "Windows потеряла пакет игры, и изменения перестали доходить. Перезайдите через "
+    "меню Паймон, и склад снова станет живым.":
+        "Windows dropped a game packet, and changes stopped coming through. Log out through the Paimon Menu "
+        "and back in, and the inventory will be live again.",
+    "обновлён только что": "updated just now",
+    "обновлён {n} с назад": "updated {n} s ago",
+    "обновлён {n} мин назад": "updated {n} min ago",
+    "обновлён в {time}": "updated at {time}",
     "запустить снова": "start again",
     "перезапустите игру": "restart the game",
     "Vesper не застал первый вход в мир после запуска игры, а ключ шифрования игра получает "

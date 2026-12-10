@@ -410,7 +410,7 @@ class MainWindow(QMainWindow):
     def _poll_auto_import(self):
         result = self.auto_import.poll(int(self.winId()))
         if result is not None:
-            self._auto_result = result
+            self._auto_result = result.data
         if self._auto_result is not None and QApplication.activeModalWidget() is None:
             result, self._auto_result = self._auto_result, None  # под открытым диалогом не трогаем
             self._apply_auto_import(result)
