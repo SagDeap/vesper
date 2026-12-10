@@ -32,7 +32,7 @@ class WatchStatusTest(unittest.TestCase):
         events = ev("capturing", "traffic", "need_relogin")
         status = watch_status(events)
         self.assertEqual(status.kind, PROBLEM)
-        self.assertIn("Паймон", status.detail)
+        self.assertIn("закройте игру целиком", status.detail)
         self.assertEqual(watch_status(events + ev("login")).kind, READING)
 
     def test_no_data_mentions_packet_loss_only_when_lost(self):

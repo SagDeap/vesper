@@ -72,13 +72,13 @@ EN_TEXTS: dict[str, str] = {
     "Игру так и не запустили": "The game was never started",
     "Время ожидания вышло. Нажмите «Начать» ещё раз и зайдите в игру.":
         "The wait timed out. Click \"Start\" again and log in to the game.",
-    "Вход был раньше захвата": "You logged in before the capture started",
-    "Игра уже была в мире, когда начался захват, и ключи шифрования проскочили мимо. "
-    "Выйдите через меню Паймон на экран входа (или перезапустите игру) и зайдите снова, "
-    "пока Vesper ждёт.":
-        "The game was already in the world when the capture started, so the encryption keys were missed. "
-        "Return to the login screen through the Paimon Menu (or restart the game) and log in again "
-        "while Vesper is waiting.",
+    "Захват не застал запуск игры": "The capture missed the game's launch",
+    "Ключ шифрования игра получает только при первом входе в мир после запуска, а захват "
+    "начался позже. Перезаход через меню Паймон тут не поможет: нажмите «Начать» ещё раз, "
+    "закройте игру целиком и запустите её снова.":
+        "The game only gets its encryption key on the first login after launch, and the capture started later. "
+        "Logging out through the Paimon Menu won't help here: click \"Start\" again, close the game completely "
+        "and launch it again.",
     "Трафика игры не видно": "No game traffic",
     "Игра запущена, но её пакеты до сетевой карты не доходят. Почти всегда это VPN или прокси: "
     "выключите его или уберите из него GenshinImpact.exe и попробуйте снова.":
@@ -666,11 +666,13 @@ EN_TEXTS: dict[str, str] = {
     "читаю данные…": "reading the data…",
     "обновлено в {time}": "updated at {time}",
     "запустить снова": "start again",
-    "перезайдите в мир": "log in to the world again",
-    "Игра уже была в мире, когда Vesper начал слушать, и ключи шифрования проскочили мимо. "
-    "Выйдите через меню Паймон на экран входа и зайдите снова, данные подтянутся сами.":
-        "The game was already in the world when Vesper started listening, so the encryption keys slipped past. "
-        "Return to the login screen through the Paimon Menu and log in again, the data will come in on its own.",
+    "перезапустите игру": "restart the game",
+    "Vesper не застал первый вход в мир после запуска игры, а ключ шифрования игра получает "
+    "только при нём. Перезаход через меню Паймон не поможет: закройте игру целиком "
+    "и запустите снова, данные подтянутся сами.":
+        "Vesper missed the first login after the game was launched, and that's the only time the game gets its "
+        "encryption key. Logging out through the Paimon Menu won't help: close the game completely and launch it "
+        "again, the data will come in on its own.",
     "данные не прочитались": "couldn't read the data",
     "Вход в игру видно, а склад прочитать не вышло. Скорее всего, игра обновилась и помощнику "
     "нужно обновление. Vesper попробует снова при следующем входе.":
@@ -750,13 +752,16 @@ EN_TEXTS: dict[str, str] = {
         "Launch the game and enter the world. Vesper waits up to 15 minutes.",
     "Вход замечен, читаю данные. Обычно это занимает несколько секунд.":
         "Login detected, reading the data. It usually takes a few seconds.",
-    "Игра уже в мире.": "The game is already in the world.",
-    "Захват ловит только новый вход: выйдите через меню Паймон на экран входа и зайдите снова.":
-        "The capture only catches a new login: return to the login screen through the Paimon Menu and log in again.",
+    "Нужно перезапустить игру.": "The game needs a restart.",
+    "Захват не застал первый вход в мир после запуска игры, а ключ шифрования игра "
+    "получает только при нём. Закройте игру целиком и запустите снова, Vesper подождёт.":
+        "The capture missed the first login after the game was launched, and that's the only time the game gets "
+        "its encryption key. Close the game completely and launch it again, Vesper will wait.",
     "Игра уже запущена.": "The game is already running.",
-    "Если вы уже в мире, выйдите через меню Паймон на экран входа и зайдите снова: захват ловит только новый вход.":
-        "If you're already in the world, return to the login screen through the Paimon Menu and log in again: "
-        "the capture only catches a new login.",
+    "Если вы ещё не вошли в мир, просто войдите. Если уже в мире, закройте игру целиком "
+    "и запустите снова: захват должен застать первый вход после запуска игры.":
+        "If you haven't entered the world yet, just log in. If you're already in the world, close the game "
+        "completely and launch it again: the capture has to catch the first login after the game starts.",
     "Windows теряет пакеты.": "Windows is dropping packets.",
     "Если данные так и не появятся, повторите с включённым пунктом про RSC.":
         "If the data doesn't show up, try again with the RSC option turned on.",
@@ -769,8 +774,10 @@ EN_TEXTS: dict[str, str] = {
     "Выключите VPN или уберите из него GenshinImpact.exe.":
         "The game goes online through \"{adapter}\" ({description}), and the capture may not see it. "
         "Turn off the VPN or exclude GenshinImpact.exe from it.",
-    "Ничего страшного: нажмите «Начать», а потом выйдите через меню Паймон на экран входа и зайдите снова.":
-        "No problem: click \"Start\", then return to the login screen through the Paimon Menu and log in again.",
+    "Если вы ещё не в мире, нажмите «Начать» и войдите. Если уже в мире, нажмите "
+    "«Начать», закройте игру целиком и запустите снова.":
+        "If you're not in the world yet, click \"Start\" and log in. If you are, click \"Start\", then close "
+        "the game completely and launch it again.",
     "Игра ходит в сеть через «{adapter}» ({description}), и Irminsul её не увидит. "
     "Выключите VPN или уберите из него GenshinImpact.exe.":
         "The game goes online through \"{adapter}\" ({description}), and Irminsul won't see it. "

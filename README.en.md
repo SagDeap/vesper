@@ -85,8 +85,9 @@ Everything is saved automatically, `Ctrl+1` … `Ctrl+5` switch screens.
 ## Importing from the game
 
 On the Inventory screen press "Import from game" → "Start", let the helper run with administrator rights and
-enter the world. If the game is already running, log out through the Paimon menu and back in: the game only gets
-its encryption keys when you log in. A few seconds later you'll see a preview, then press "Import".
+enter the world. If you're already in the world, close the game and launch it again: the game only gets its
+encryption key on the first login after launch, and logging out through the Paimon menu won't help. A few seconds
+later you'll see a preview, then press "Import".
 
 ![Import window: the data from the game is in, and below you see how many materials will load and whose levels and talents will change](docs/screenshots/import.en.png)
 
@@ -106,6 +107,9 @@ per launch. Entering the world replaces the whole inventory, so manual edits bet
 <details>
 <summary>If the import doesn't work</summary>
 
+- **The game was launched before Vesper.** The helper has to catch the first login after the game starts. If it
+  missed it, close the game completely and launch it again while Vesper waits. Logging out through the Paimon
+  menu won't help.
 - **VPN.** The game's traffic may be invisible through a tunnel. Turn off your VPN or exclude GenshinImpact.exe from it.
 - **RSC.** Many network cards (often Realtek) coalesce packets, and part of the data gets lost. The "Turn off RSC
   on the network adapter during the import" option is on by default, and Vesper restores the setting afterwards.

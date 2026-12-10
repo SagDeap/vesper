@@ -46,9 +46,10 @@ def watch_status(events: list[dict]) -> WatchStatus:
         elif name in ("traffic", "game_closed") and problem == "no_traffic":
             problem = ""
     if problem == "need_relogin":
-        return WatchStatus(PROBLEM, tr("перезайдите в мир"),
-                           tr("Игра уже была в мире, когда Vesper начал слушать, и ключи шифрования проскочили "
-                              "мимо. Выйдите через меню Паймон на экран входа и зайдите снова, данные подтянутся сами."))
+        return WatchStatus(PROBLEM, tr("перезапустите игру"),
+                           tr("Vesper не застал первый вход в мир после запуска игры, а ключ шифрования игра получает "
+                              "только при нём. Перезаход через меню Паймон не поможет: закройте игру целиком "
+                              "и запустите снова, данные подтянутся сами."))
     if problem == "no_data":
         hint = tr(" Ещё Windows теряла пакеты, это тоже могло помешать.") if loss else ""
         return WatchStatus(PROBLEM, tr("данные не прочитались"),

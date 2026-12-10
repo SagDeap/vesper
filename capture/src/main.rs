@@ -50,8 +50,9 @@ vesper-capture - импорт склада Genshin Impact для Vesper (нуж�
                      без PktMon и прав администратора
   --component N      при --replay брать только кадры с этого компонента PktMon
 
-Запустите помощник, потом игру, и войдите в мир. Если игра уже запущена, выйдите
-через меню Паймон на экран входа и войдите снова.";
+Запустите помощник, потом игру, и войдите в мир. Ключ шифрования ловится только при первом
+входе после запуска игры: если вы уже в мире, закройте игру целиком и запустите снова
+(перезаход через меню Паймон не поможет).";
 
 struct Args {
     out: Option<PathBuf>,
@@ -300,6 +301,8 @@ fn capture(
     };
     let mut game_now = win::game_running();
     let mut game_seen = game_now;
+    // застали ли мы запуск игры, которая сейчас идёт: если нет, ключ при входе может не подобраться
+    let mut launch_seen = !game_now;
     status.emit(json!({"event": "capturing", "game_running": game_now}));
 
     let mut sniffer = GameSniffer::new().set_initial_keys(keys);
@@ -323,6 +326,7 @@ fn capture(
             if running != game_now {
                 game_now = running;
                 game_seen |= running;
+                launch_seen = true;
                 status.emit(json!({"event": if running { "game_started" } else { "game_closed" }}));
             }
             if !loss_reported && logging::packet_loss() > 0 && packets > 0 {
@@ -369,10 +373,16 @@ fn capture(
                         {
                             logger.info("дамп упал на одной команде, пропускаем её");
                         }
-                        let events = match watch.as_mut() {
+                        let mut events = match watch.as_mut() {
                             Some(watch) => watch.feed(game_packet, now),
                             None => session.feed(game_packet, now),
                         };
+                        if sniffer.key_search_failed() && !launch_seen {
+                            events.extend(match watch.as_mut() {
+                                Some(watch) => watch.missed_launch(),
+                                None => session.missed_launch(),
+                            });
+                        }
                         for event in events {
                             status.emit(event);
                         }
@@ -475,7 +485,11 @@ fn replay(args: &Args, path: &Path, status: &mut Status, logger: &Logger) -> Out
         match catch_unwind(AssertUnwindSafe(|| sniffer.receive_packet(bytes))) {
             Ok(Some(packet)) => {
                 dump.observe(&packet, direction, now);
-                for event in watch.feed(packet, now) {
+                let mut events = watch.feed(packet, now);
+                if sniffer.key_search_failed() {
+                    events.extend(watch.missed_launch()); // запуск игры в записи не виден, считаем, что не застали
+                }
+                for event in events {
                     status.emit(event);
                 }
                 if let Some(done) = watch.take_complete(now) {

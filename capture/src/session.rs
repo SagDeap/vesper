@@ -62,6 +62,8 @@ pub struct Session {
     both_at: Option<Instant>,
     last_new_data: Option<Instant>,
     relogin_reported: bool,
+    /// ключ после входа не подобрался, а запуск игры помощник не застал
+    missed_launch: bool,
     /// id команд, в которых нашлись данные: пригодится, если после патча что-то сломается
     pub command_ids: HashMap<&'static str, u16>,
 }
@@ -95,9 +97,21 @@ impl Session {
         }
         if !self.relogin_reported && self.handshakes == 0 && self.commands == 0 && self.packets >= RELOGIN_PACKETS {
             self.relogin_reported = true;
-            events.push(json!({"event": "need_relogin"}));
+            events.push(json!({"event": "need_relogin", "reason": "in_world"}));
         }
         events
+    }
+
+    /// Ключ после входа не подобрался, а запуск игры помощник не застал. Игра выводит ключ из числа,
+    /// которое получает при первом входе после запуска, так что поможет только её перезапуск, а не
+    /// перезаход через меню Паймон. Если запуск видели, сюда не зовут: тогда дело скорее в патче игры.
+    pub fn missed_launch(&mut self) -> Vec<Value> {
+        self.missed_launch = true;
+        if self.relogin_reported {
+            return Vec::new();
+        }
+        self.relogin_reported = true;
+        vec![json!({"event": "need_relogin", "reason": "no_key"})]
     }
 
     fn command(&mut self, command: &GameCommand, now: Instant) -> Vec<Value> {
@@ -143,7 +157,7 @@ impl Session {
     pub fn timeout_outcome(&self, game_seen: bool, packet_loss: u64) -> Outcome {
         if self.packets == 0 {
             if game_seen { Outcome::NoTraffic } else { Outcome::NoGame }
-        } else if self.commands == 0 && self.handshakes == 0 {
+        } else if self.missed_launch || self.commands == 0 && self.handshakes == 0 {
             Outcome::NeedRelogin
         } else if packet_loss > 0 {
             Outcome::PacketLoss
@@ -262,5 +276,20 @@ mod tests {
         s.feed(GamePacket::Connection(ConnectionPacket::HandshakeRequested), t0);
         assert_eq!(s.timeout_outcome(true, 0), Outcome::NoData);
         assert_eq!(s.timeout_outcome(true, 12), Outcome::PacketLoss);
+    }
+
+    #[test]
+    fn key_not_found_after_login_asks_to_restart_the_game() {
+        let t0 = Instant::now();
+        let mut s = Session::default();
+        s.feed(GamePacket::Connection(ConnectionPacket::HandshakeRequested), t0);
+        s.feed(GamePacket::Commands(vec![command(1, vec![])]), t0); // ответ на вход ещё расшифрован
+        assert_eq!(s.timeout_outcome(true, 0), Outcome::NoData);
+        let ev = s.missed_launch();
+        assert_eq!(ev.len(), 1);
+        assert_eq!(ev[0]["event"], "need_relogin");
+        assert_eq!(ev[0]["reason"], "no_key");
+        assert!(s.missed_launch().is_empty(), "один раз");
+        assert_eq!(s.timeout_outcome(true, 3), Outcome::NeedRelogin);
     }
 }

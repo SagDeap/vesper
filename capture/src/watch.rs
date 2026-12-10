@@ -64,6 +64,17 @@ impl Watch {
         events
     }
 
+    /// Ключ после входа не подобрался, а запуск игры помощник не застал: до следующего входа читать нечего,
+    /// и no_data по окончании окна не нужен, он бы заслонил просьбу перезапустить игру.
+    pub fn missed_launch(&mut self) -> Vec<Value> {
+        if !self.listening {
+            return Vec::new();
+        }
+        self.listening = false;
+        self.reading_since = None;
+        self.session.missed_launch()
+    }
+
     /// Готовый результат: склад и персонажи собраны. После него ждём следующего входа.
     pub fn take_complete(&mut self, now: Instant) -> Option<Session> {
         if !self.listening {
@@ -227,5 +238,22 @@ mod tests {
         let relogin = (0..400).flat_map(|_| w.feed(noise(), t0)).filter(|e| e["event"] == "need_relogin").count();
         assert_eq!(relogin, 1);
         assert_eq!(names(&w.feed(handshake(), t0)), ["traffic", "login"]);
+    }
+
+    #[test]
+    fn key_not_found_asks_to_restart_then_next_login_works() {
+        let t0 = Instant::now();
+        let mut w = Watch::new();
+        w.feed(handshake(), t0);
+        assert_eq!(names(&w.feed(GamePacket::Commands(vec![command(5, vec![])]), t0)), ["decrypted"]);
+        assert_eq!(names(&w.missed_launch()), ["need_relogin"]);
+        assert!(w.missed_launch().is_empty(), "один раз на вход");
+        assert!(w.tick(t0 + DATA_WAIT * 2, true, 0).is_empty(), "без no_data");
+
+        // игру перезапустили, ключ подобрался
+        let t1 = t0 + DATA_WAIT * 3;
+        w.feed(handshake(), t1);
+        w.feed(GamePacket::Commands(vec![command(1, store(30)), command(2, avatars(12))]), t1);
+        assert!(w.take_complete(t1 + Duration::from_secs(16)).is_some());
     }
 }
