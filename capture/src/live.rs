@@ -110,8 +110,12 @@ impl Model {
     /// Изменение склада: каждый элемент - Item игрока. Итоговое значение заменяет ячейку целиком.
     fn store_change(&mut self, bytes: &[(u32, &[u8])]) -> Option<Applied> {
         let items: Vec<Item> = bytes.iter().map(|(_, b)| parse_item(b)).collect::<Option<_>>()?;
-        if items.iter().any(|item| item.guid >> 32 != self.uid) {
-            return Some(Applied::Doubt("изменение склада с guid не игрока"));
+        let ours = items.iter().filter(|item| item.guid >> 32 == self.uid).count();
+        if ours == 0 {
+            return None; // объекты сцены и чужие предметы: похожи на Item, но не наши
+        }
+        if ours < items.len() {
+            return Some(Applied::Doubt("изменение склада, где guid игрока вперемешку с чужими"));
         }
         let mut changed = false;
         for item in items {
@@ -419,11 +423,14 @@ mod tests {
     }
 
     #[test]
-    fn foreign_guid_is_a_doubt_and_zero_guid_is_not_ours() {
+    fn foreign_guids_are_not_ours_and_a_mix_is_a_doubt() {
         let mut m = model();
-        let foreign = store_change(1, &[material_item(104003, 5 << 32 | 1, 9)]);
-        assert!(matches!(m.apply(&foreign), Applied::Doubt(_)));
+        // объекты сцены с типом появления 1: похожи на изменение склада, но guid не игрока
+        let scene = store_change(1, &[material_item(3, 0x0100_0000 | 5, 1), material_item(2, 5 << 32 | 1, 9)]);
+        assert_eq!(m.apply(&scene), Applied::NotChange);
         assert_eq!(m.apply(&store_change(1, &[material_item(104003, 0, 9)])), Applied::NotChange);
+        let mixed = store_change(1, &[material_item(104003, g(1), 9), material_item(104002, 5 << 32 | 1, 9)]);
+        assert!(matches!(m.apply(&mixed), Applied::Doubt(_)));
         assert_eq!(count(&m, 104003), Some(447));
     }
 
