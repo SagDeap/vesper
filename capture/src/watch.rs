@@ -104,11 +104,8 @@ impl Watch {
         self.game_packets += 1;
         let from_server = direction == Some(PacketDirection::Received);
         if matches!(packet, GamePacket::Connection(ConnectionPacket::HandshakeRequested)) {
-            if let Some(live) = self.live.take()
-                && !live.lost
-            {
-                self.previous = Some(live.model);
-            }
+            // сверять есть смысл только с моделью прямо перед этим входом и только без обрыва
+            self.previous = self.live.take().filter(|live| !live.lost).map(|live| live.model);
             self.session = Session::default();
             self.listening = true;
             self.reading_since = Some(now);
@@ -407,6 +404,18 @@ mod tests {
         assert_eq!(check["event"], "live_check");
         assert_eq!(check["mismatch"], 1, "в модели 9, а свежий снимок говорит 5");
         assert_eq!(check["examples"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn failed_login_between_drops_the_old_model() {
+        let t0 = Instant::now();
+        let mut w = Watch::new();
+        login(&mut w, t0);
+        let t1 = t0 + Duration::from_secs(100);
+        w.feed(handshake(), RECV, t1); // перезаход, но снимок так и не пришёл
+        assert_eq!(names(&w.tick(t1 + DATA_WAIT, true, 0)), ["no_data"]);
+        let t2 = t1 + DATA_WAIT * 2;
+        assert!(login(&mut w, t2).check.is_none(), "между моделью и снимком был непойманный вход");
     }
 
     #[test]

@@ -7,8 +7,8 @@
 //! Коды выхода - в session::Outcome, события - строки JSON (см. status.rs и vesper/capture.py).
 
 mod export;
-#[cfg_attr(not(windows), allow(dead_code))]
 mod live;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod live_dump;
 mod logging;
 mod matchers;
