@@ -27,7 +27,6 @@ from PySide6.QtWidgets import (
     QMenu,
     QSizePolicy,
     QTextBrowser,
-    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -148,7 +147,6 @@ class TimelineView(QWidget):
         self.setMinimumWidth(320)
         self._groups: list[tuple[str, list[list[Event]]]] = []
         self._labels: dict[int, tuple[str, str]] = {}  # id -> (подпись, иконка персонажа или оружия)
-        self._tips: dict[int, str] = {}
         self._banners: dict[int, QPixmap] = {}
         self._faces: dict[str, QPixmap] = {}
         self._hit: list[tuple[QRectF, Event]] = []
@@ -157,8 +155,8 @@ class TimelineView(QWidget):
         self.server = farming.DEFAULT_SERVER
         self.boundary: tuple[datetime, str] | None = None
 
-    def set_data(self, groups, labels, tips, start, end, now, server, boundary):
-        self._groups, self._labels, self._tips = groups, labels, tips
+    def set_data(self, groups, labels, start, end, now, server, boundary):
+        self._groups, self._labels = groups, labels
         self.start, self.end, self.now, self.server, self.boundary = start, end, now, server, boundary
         for _, rows in groups:
             for row in rows:
@@ -175,9 +173,6 @@ class TimelineView(QWidget):
     def set_now(self, now: datetime):
         self.now = now
         self.update()
-
-    def set_tips(self, tips: dict[int, str]):
-        self._tips = tips
 
     def _set_banner(self, eid: int, pm: QPixmap):
         self._banners[eid] = pm
@@ -332,10 +327,6 @@ class TimelineView(QWidget):
             self._hover = ev
             self.setCursor(Qt.CursorShape.PointingHandCursor if ev else Qt.CursorShape.ArrowCursor)
             self.update()
-        if ev is not None:
-            QToolTip.showText(event.globalPosition().toPoint(), self._tips.get(ev.id, ev.title), self)
-        else:
-            QToolTip.hideText()
 
     def leaveEvent(self, event):
         self._hover = None
@@ -347,7 +338,6 @@ class TimelineView(QWidget):
 
     def contextMenuEvent(self, event):
         if (ev := self._at(event.pos())) is not None:
-            QToolTip.hideText()
             self.menu_requested.emit(ev, event.globalPos())
 
 
@@ -575,7 +565,6 @@ class TimelineTab(QWidget):
         self._filter = ""
         self._feed: Feed | None = None
         self._beta = timeline.load_beta(self.folder / "beta.json")
-        self._shown: list[Event] = []
         self._wishes: dict[int, Banner] = {}  # id молитвы -> кто на ней
         self._chips: list[HeroChip] = []
         self._load_cached()
@@ -732,7 +721,7 @@ class TimelineTab(QWidget):
     def _render(self):
         clear_layout(self.body)
         self.view = self.news_lay = None
-        self._shown, self._chips = [], []
+        self._chips = []
         self._update_header()
         feed = self._feed
         if feed is None:
@@ -777,14 +766,11 @@ class TimelineTab(QWidget):
             groups.append((tr("Молитвы"), wishes))
         if events := timeline.pack([e for e in shown if e.kind != WISH]):
             groups.append((tr("События"), events))
-        self._shown = shown
         self._wishes = {ev.id: timeline.banner(ev, self.gd) for ev in shown if ev.kind == WISH}
-        labels, tips = {}, {}
-        for ev in shown:
-            labels[ev.id], tips[ev.id] = self._describe(ev)
+        labels = {ev.id: self._label(ev) for ev in shown}
         self.view = TimelineView(self.icons, self.images)
         lay.addWidget(self.view)
-        self.view.set_data(groups, labels, tips, start, end, now, self.state.server, self._boundary(feed, now))
+        self.view.set_data(groups, labels, start, end, now, self.state.server, self._boundary(feed, now))
         self.view.clicked.connect(self._open_event)
         self.view.menu_requested.connect(self._wish_menu)
 
@@ -806,22 +792,12 @@ class TimelineTab(QWidget):
             text += "\n" + tr("Начинается с выходом обновления.")
         return text
 
-    def _describe(self, ev: Event) -> tuple[tuple[str, str], str]:
-        """Подпись полоски (с иконкой героя молитвы) и подсказка: кто на баннере и есть ли он в плане."""
-        lines = [ev.title, self._dates(ev)]
-        text, icon = ev.name, ""
-        if (b := self._wishes.get(ev.id)) is not None:
-            if b.main:
-                text, icon = ", ".join(o.name for o in b.main), b.main[0].icon
-            if b.five:
-                lines.append(tr("5★: {names}", names=", ".join(o.name for o in b.five)))
-            if b.four:
-                lines.append(tr("4★: {names}", names=", ".join(o.name for o in b.four)))
-            if mine := [o.name for o in b.featured if self._planned(o)]:
-                lines.append(tr("Есть в вашем плане: {names}", names=", ".join(mine)))
-            if b.featured:
-                lines.append(tr("Правый клик - добавить в план"))
-        return (text, icon), "\n".join(lines)
+    def _label(self, ev: Event) -> tuple[str, str]:
+        """Подпись полоски и иконка героя молитвы. Подсказки при наведении нет: курсор то и дело задевает
+        соседние полоски, и она мигала. Кто на баннере, видно в окне объявления."""
+        if (b := self._wishes.get(ev.id)) is not None and b.main:
+            return ", ".join(o.name for o in b.main), b.main[0].icon
+        return ev.name, ""
 
     # --- «Добавить в план»
 
@@ -834,11 +810,9 @@ class TimelineTab(QWidget):
                         lambda: self.add_requested.emit(obj.kind, obj.key))
 
     def plan_changed(self):
-        """План поменялся (здесь или на других экранах): отметки «в плане» и подсказки полосок."""
+        """План поменялся (здесь или на других экранах): отметки «в плане» у героев беты."""
         for chip in self._chips:
             chip.refresh()
-        if self.view is not None:
-            self.view.set_tips({ev.id: self._describe(ev)[1] for ev in self._shown})
 
     def _wish_menu(self, ev: Event, pos):
         b = self._wishes.get(ev.id)
@@ -862,7 +836,6 @@ class TimelineTab(QWidget):
         b = self._wishes.get(ev.id)
         chips = [self._chip(obj) for obj in b.featured] if b else []
         EventDialog(self, ev, self._dates(ev), self.images, chips).exec()
-        self.plan_changed()  # подсказки полосок: кого добавили из окна
 
     def _calendar_card(self, cal: Calendar):
         frame, lay = card(16, 10)
