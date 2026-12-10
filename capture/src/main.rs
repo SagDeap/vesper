@@ -7,6 +7,8 @@
 //! Коды выхода - в session::Outcome, события - строки JSON (см. status.rs и vesper/capture.py).
 
 mod export;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod live_dump;
 mod logging;
 mod matchers;
 mod session;
@@ -42,6 +44,11 @@ vesper-capture - импорт склада Genshin Impact для Vesper (нуж�
   --watch            не выходить после результата, а ловить каждый вход в мир
                      (до stop-файла или закрытия Vesper, --timeout не действует)
   --disable-rsc      на время захвата выключить RSC на сетевой карте
+  --dump-live DIR    отладка «живого склада»: как --watch, но ещё пишет в DIR каждую команду игры
+                     (live.jsonl, сырые тела в raw/, снимок при входе в snapshot-N.json, кадры frames.bin)
+  --replay FILE      отладка: прогнать frames.bin из прошлого --dump-live заново в --dump-live DIR,
+                     без PktMon и прав администратора
+  --component N      при --replay брать только кадры с этого компонента PktMon
 
 Запустите помощник, потом игру, и войдите в мир. Если игра уже запущена, выйдите
 через меню Паймон на экран входа и войдите снова.";
@@ -55,6 +62,9 @@ struct Args {
     timeout: Duration,
     watch: bool,
     disable_rsc: bool,
+    dump_live: Option<PathBuf>,
+    replay: Option<PathBuf>,
+    component: Option<u16>,
 }
 
 fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
@@ -67,6 +77,9 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
         timeout: Duration::from_secs(600),
         watch: false,
         disable_rsc: false,
+        dump_live: None,
+        replay: None,
+        component: None,
     };
     while let Some(arg) = it.next() {
         let mut value = || it.next().ok_or_else(|| format!("после {arg} нужно значение"));
@@ -82,10 +95,18 @@ fn parse_args(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
             }
             "--watch" => args.watch = true,
             "--disable-rsc" => args.disable_rsc = true,
+            "--dump-live" => args.dump_live = Some(value()?.into()),
+            "--replay" => args.replay = Some(value()?.into()),
+            "--component" => args.component = Some(value()?.parse().map_err(|_| "--component: нужно число")?),
             "-h" | "--help" => return Err(String::new()),
             other => return Err(format!("непонятный аргумент: {other}")),
         }
     }
+    if args.replay.is_some() && args.dump_live.is_none() {
+        return Err("--replay пишет результат в папку --dump-live".into());
+    }
+    // дамп пишется до выхода, а результат после каждого входа - как в режиме наблюдения
+    args.watch |= args.dump_live.is_some();
     Ok(args)
 }
 
@@ -174,13 +195,19 @@ fn log_session(logger: &Logger, session: &session::Session) {
 }
 
 #[cfg(not(windows))]
-fn run(_args: &Args, status: &mut Status, _logger: &Logger) -> Outcome {
+fn run(args: &Args, status: &mut Status, logger: &Logger) -> Outcome {
+    if let Some(frames) = &args.replay {
+        return replay(args, frames, status, logger);
+    }
     status.error(Outcome::CaptureFailed, "захват работает только в Windows");
     Outcome::CaptureFailed
 }
 
 #[cfg(windows)]
 fn run(args: &Args, status: &mut Status, logger: &Logger) -> Outcome {
+    if let Some(frames) = &args.replay {
+        return replay(args, frames, status, logger);
+    }
     if !win::is_admin() {
         status.error(Outcome::NotAdmin, "нужны права администратора: без них Windows не даёт слушать сеть");
         return Outcome::NotAdmin;
@@ -253,9 +280,17 @@ fn capture(
 
     use auto_artifactarium::GameSniffer;
 
+    use crate::live_dump::{self, LiveDump};
     use crate::session::Session;
     use crate::watch::Watch;
 
+    let mut dump = match args.dump_live.as_deref().map(|dir| LiveDump::create(dir, db)).transpose() {
+        Ok(dump) => dump,
+        Err(e) => {
+            status.error(Outcome::Usage, &format!("не могу писать дамп: {e}"));
+            return Outcome::Usage;
+        }
+    };
     let mut pktmon = match start_pktmon() {
         Ok(capture) => capture,
         Err(e) => {
@@ -299,6 +334,9 @@ fn capture(
                     status.emit(event);
                 }
             }
+            if let Some(dump) = dump.as_mut() {
+                dump.tick(now);
+            }
         }
         if let Some(watch) = watch.as_mut() {
             if let Some(done) = watch.take_complete(now) {
@@ -319,9 +357,18 @@ fn capture(
         match pktmon.next_packet_timeout(Duration::from_millis(200)) {
             Ok(packet) => {
                 let frame = ethernet_frame(&packet.payload);
+                let direction = dump.as_ref().and_then(|_| live_dump::direction(&frame));
+                if let Some(dump) = dump.as_mut() {
+                    dump.frame(packet.component_id, &frame);
+                }
                 match catch_unwind(AssertUnwindSafe(|| sniffer.receive_packet(frame))) {
                     Ok(Some(game_packet)) => {
                         packets += 1;
+                        if let Some(dump) = dump.as_mut()
+                            && catch_unwind(AssertUnwindSafe(|| dump.observe(&game_packet, direction, now))).is_err()
+                        {
+                            logger.info("дамп упал на одной команде, пропускаем её");
+                        }
                         let events = match watch.as_mut() {
                             Some(watch) => watch.feed(game_packet, now),
                             None => session.feed(game_packet, now),
@@ -342,6 +389,9 @@ fn capture(
         }
     };
 
+    if let Some(dump) = dump.as_mut() {
+        dump.flush();
+    }
     let _ = pktmon.stop();
     if let Err(e) = pktmon.unload() {
         logger.info(&format!("PktMon не выгрузился: {e}"));
@@ -369,6 +419,80 @@ fn capture(
     }
 }
 
+/// Отладка: прогнать кадры из frames.bin заново, как будто они пришли из PktMon. Время берётся из
+/// кадров, так что окна входа и ожидания моры работают как вживую.
+fn replay(args: &Args, path: &Path, status: &mut Status, logger: &Logger) -> Outcome {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::time::Instant;
+
+    use auto_artifactarium::GameSniffer;
+
+    use crate::live_dump::{self, LiveDump};
+    use crate::watch::Watch;
+
+    let (db, keys) = match (load_db(), load_keys()) {
+        (Ok(db), Ok(keys)) => (db, keys),
+        (Err(e), _) | (_, Err(e)) => {
+            status.error(Outcome::Internal, &format!("не загрузились таблицы игры: {e}"));
+            return Outcome::Internal;
+        }
+    };
+    let frames = match live_dump::read_frames(path) {
+        Ok(frames) => frames,
+        Err(e) => {
+            status.error(Outcome::Usage, &format!("не читается {}: {e}", path.display()));
+            return Outcome::Usage;
+        }
+    };
+    let dir = args.dump_live.as_deref().unwrap_or(Path::new("."));
+    let mut dump = match LiveDump::create(dir, &db) {
+        Ok(dump) => dump,
+        Err(e) => {
+            status.error(Outcome::Usage, &format!("не могу писать дамп: {e}"));
+            return Outcome::Usage;
+        }
+    };
+    let mut sniffer = GameSniffer::new().set_initial_keys(keys);
+    let mut watch = Watch::new();
+    let start = Instant::now();
+    let first = frames.first().map_or(0, |f| f.ms);
+    let mut next_tick = first;
+    let mut used = 0u64;
+    for frame in frames {
+        if args.component.is_some_and(|c| c != frame.component) {
+            continue;
+        }
+        used += 1;
+        let now = start + Duration::from_millis(frame.ms.saturating_sub(first));
+        while next_tick <= frame.ms {
+            dump.replay_ms = Some(next_tick);
+            dump.tick(start + Duration::from_millis(next_tick - first));
+            next_tick += 1000;
+        }
+        dump.replay_ms = Some(frame.ms);
+        let direction = live_dump::direction(&frame.bytes);
+        let bytes = frame.bytes;
+        match catch_unwind(AssertUnwindSafe(|| sniffer.receive_packet(bytes))) {
+            Ok(Some(packet)) => {
+                dump.observe(&packet, direction, now);
+                for event in watch.feed(packet, now) {
+                    status.emit(event);
+                }
+                if let Some(done) = watch.take_complete(now) {
+                    log_session(logger, &done);
+                    status.emit(json!({"event": "done", "n": watch.captures()}));
+                }
+            }
+            Ok(None) => {}
+            Err(_) => logger.info("разборщик пакетов упал на одном пакете, пропускаем его"),
+        }
+    }
+    dump.tick(start + Duration::from_millis(next_tick.saturating_sub(first) + 60_000));
+    dump.flush();
+    status.emit(json!({"event": "replayed", "frames": used}));
+    Outcome::Done
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -386,6 +510,12 @@ mod tests {
         assert!(!a.watch);
         assert_eq!(a.parent_pid, Some(42));
         assert!(parse(&["--watch", "--out", "r.json"]).unwrap().watch);
+        let d = parse(&["--dump-live", "dump"]).unwrap();
+        assert!(d.watch, "дамп работает как режим наблюдения");
+        assert_eq!(d.dump_live.unwrap(), PathBuf::from("dump"));
+        assert!(parse(&["--replay", "frames.bin"]).is_err(), "без --dump-live писать некуда");
+        let r = parse(&["--replay", "f.bin", "--dump-live", "out", "--component", "12"]).unwrap();
+        assert_eq!(r.component, Some(12));
         assert!(parse(&["--timeout"]).is_err());
         assert!(parse(&["--what"]).is_err());
     }
