@@ -98,9 +98,12 @@ so it's up to you whether to use it.
 
 ### Auto-import
 
-Turn on "Auto-import from game" in the sidebar, and while Vesper is open your inventory, levels and talents update
-on their own every time you enter the world. Open Vesper before the game: it asks for administrator rights once
-per launch. Entering the world replaces the whole inventory, so manual edits between logins are lost.
+Turn on "Auto-import from game" in the sidebar, and while Vesper is open your inventory, Mora, levels and talents
+update on their own right while you play: pick up a flower, run a domain, level a talent, and Vesper already knows.
+A notice pops up only when it matters for your plan, like "Nahida - enough for skill up to 9" or
+"City of Reflections - 2 runs left". Open Vesper before the game: it asks for administrator rights once per launch.
+The inventory in Vesper mirrors the game, so the game overwrites manual edits. If the sidebar says "inventory may
+be behind", Windows dropped a game packet: log out through the Paimon menu and back in.
 
 ![Auto-import: turn on the toggle, the helper waits for you to log in, then the inventory updates and a notice shows what changed](docs/screenshots/auto-import.en.gif)
 
