@@ -12,7 +12,7 @@ from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo, 
 HELPER = "capture/target/release/vesper-capture.exe"
 helper = [(HELPER, "."), ("capture/THIRD_PARTY_LICENSES.txt", ".")] if os.path.exists(HELPER) else []
 
-# Название и версия в свойствах exe. Нужны для подписи: у всех exe одной сборки версия продукта одна,
+# Название и версия в свойствах exe. У всех exe одной сборки версия продукта одна,
 # помощник берёт её оттуда же (capture/build.rs).
 with open("vesper/__init__.py", encoding="utf-8") as f:
     VERSION = re.search(r'^__version__ = "([^"]+)"', f.read(), re.M).group(1)

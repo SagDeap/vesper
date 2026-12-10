@@ -31,8 +31,7 @@ Get the installer from [vesper-app.ru](https://vesper-app.ru) or `VesperSetup-<v
 `Vesper-<version>-portable.exe`: it keeps everything next to itself. Vesper finds new versions and offers
 to install them, keeping your plan and inventory. The interface is in English or Russian, switch it in More → Language.
 
-Windows may warn you that the app is unknown, because the .exe is not signed yet (see
-[Code signing policy](#code-signing-policy)). Click "More info", then "Run anyway".
+Windows may warn you that the app is unknown. Click "More info", then "Run anyway".
 
 ![Welcome window on first launch: three steps to get started and the language switch](docs/screenshots/onboarding.en.png)
 
@@ -132,20 +131,6 @@ is in [CONTRIBUTING.md](CONTRIBUTING.md), plans are in [ROADMAP.md](ROADMAP.md) 
 - The beta comes from leaks and may change before release.
 - The Traveler's three talents are all counted with the same cost table.
 - EXP already earned within the current level and same-tier material exchanges (Dust of Azoth etc.) are ignored.
-
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
-
-The application to SignPath Foundation is under review, so the files aren't signed yet. Signing will cover
-`Vesper.exe` (and the portable version), the `vesper-capture.exe` helper and the installer. GitHub Actions builds
-them straight from this repository ([release.yml](.github/workflows/release.yml)), and the maintainer approves
-every signing request by hand. The signature will name SignPath Foundation as the publisher.
-
-- Committers and reviewers: [SagDeap](https://github.com/SagDeap).
-- Approvers: [SagDeap](https://github.com/SagDeap).
-
-Privacy policy: Vesper doesn't collect data about you, see [PRIVACY.en.md](PRIVACY.en.md).
 
 ## License
 

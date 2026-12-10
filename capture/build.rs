@@ -28,7 +28,7 @@ async fn main() -> io::Result<()> {
     }
 
     if env::var_os("CARGO_CFG_WINDOWS").is_some() {
-        // Версия продукта - как у самого Vesper: при подписи у всех exe одной сборки она должна совпадать.
+        // Версия продукта - как у самого Vesper, чтобы у всех exe одной сборки она совпадала.
         // Версия файла остаётся своей, из Cargo.toml.
         println!("cargo::rerun-if-changed=../vesper/__init__.py");
         let version = app_version()?;
