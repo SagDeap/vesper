@@ -27,11 +27,13 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use serde_json::json;
+use auto_artifactarium::r#gen::protos::{AvatarInfo, Item};
+use serde_json::{Value, json};
 
 use crate::logging::Logger;
 use crate::session::Outcome;
 use crate::status::Status;
+use crate::watch::LiveState;
 
 const USAGE: &str = "\
 vesper-capture - импорт склада Genshin Impact для Vesper (нужны права администратора)
@@ -167,22 +169,106 @@ fn save_result(
     args: &Args,
     db: &anime_game_data::AnimeGameData,
     session: &session::Session,
-) -> Result<serde_json::Value, String> {
-    let good = export::export(
-        db,
-        session.items.as_deref().unwrap_or_default(),
-        session.avatars.as_deref().unwrap_or_default(),
-        session.mora,
-    );
-    let json = serde_json::to_vec(&good).map_err(|e| format!("не удалось собрать JSON: {e}"))?;
+) -> Result<Value, String> {
+    let (_, json, event) = build_result(db, session)?;
     write_result(args.out.as_deref(), &json).map_err(|e| format!("не удалось записать результат: {e}"))?;
-    Ok(json!({
+    Ok(event)
+}
+
+/// GOOD из собранного, его JSON и событие done (без номера).
+fn build_result(
+    db: &anime_game_data::AnimeGameData,
+    session: &session::Session,
+) -> Result<(export::Good, Vec<u8>, Value), String> {
+    let (items, avatars) = (session.items.as_deref().unwrap_or_default(), session.avatars.as_deref().unwrap_or_default());
+    let (good, json) = good_json(db, items, avatars, session.mora)?;
+    let event = json!({
         "event": "done",
         "characters": good.characters.len(),
         "weapons": good.weapons.len(),
         "materials": good.materials.len(),
         "mora": session.mora.is_some(),
-    }))
+    });
+    Ok((good, json, event))
+}
+
+fn good_json(
+    db: &anime_game_data::AnimeGameData,
+    items: &[Item],
+    avatars: &[AvatarInfo],
+    mora: Option<i64>,
+) -> Result<(export::Good, Vec<u8>), String> {
+    let good = export::export(db, items, avatars, mora);
+    let json = serde_json::to_vec(&good).map_err(|e| format!("не удалось собрать JSON: {e}"))?;
+    Ok((good, json))
+}
+
+/// Результаты режима наблюдения по порядку: номер `n` общий для входов (done) и живых пачек (live),
+/// Vesper читает файл, когда видит новый номер.
+#[derive(Default)]
+struct Results {
+    n: u32,
+    last: Option<export::Good>,
+}
+
+impl Results {
+    fn done(&mut self, db: &anime_game_data::AnimeGameData, session: &session::Session) -> Result<(Vec<u8>, Value), String> {
+        let (good, json, mut event) = build_result(db, session)?;
+        self.n += 1;
+        event["n"] = json!(self.n);
+        self.last = Some(good);
+        Ok((json, event))
+    }
+
+    /// Пачка живых изменений. None - в GOOD ничего не поменялось (например, поменялся артефакт).
+    fn live(&mut self, db: &anime_game_data::AnimeGameData, state: &LiveState) -> Result<Option<(Vec<u8>, Value)>, String> {
+        let (good, json) = good_json(db, &state.items, &state.avatars, state.mora)?;
+        if self.last.as_ref() == Some(&good) {
+            return Ok(None);
+        }
+        self.n += 1;
+        let event = json!({"event": "live", "n": self.n, "changed": export::changes(self.last.as_ref(), &good)});
+        self.last = Some(good);
+        Ok(Some((json, event)))
+    }
+}
+
+/// Результат для Vesper в режиме наблюдения. Теперь он переписывается раз в несколько секунд, а Vesper в это
+/// время может держать файл открытым, и на Windows переименование поверх него не проходит. Тогда пробуем
+/// снова на следующем круге, а события отдаём, только когда файл на месте.
+struct Output {
+    path: Option<PathBuf>,
+    pending: Option<(Vec<u8>, Vec<Value>)>,
+}
+
+impl Output {
+    fn new(path: Option<PathBuf>) -> Self {
+        Output { path, pending: None }
+    }
+
+    /// Новый результат вместо ещё не записанного: в файл пойдёт последний, события - все по порядку.
+    fn submit(&mut self, json: Vec<u8>, event: Value) -> Vec<Value> {
+        let mut events = self.pending.take().map(|(_, events)| events).unwrap_or_default();
+        events.push(event);
+        self.pending = Some((json, events));
+        self.retry()
+    }
+
+    fn retry(&mut self) -> Vec<Value> {
+        let Some((json, _)) = &self.pending else { return Vec::new() };
+        if let Err(e) = write_result(self.path.as_deref(), json) {
+            tracing::info!("результат пока не записан, попробуем ещё: {e}");
+            return Vec::new();
+        }
+        self.pending.take().map(|(_, events)| events).unwrap_or_default()
+    }
+}
+
+fn log_check(logger: &Logger, check: &Value) {
+    logger.info(&format!("сверка живой модели со снимком входа: расхождений {}", check["mismatch"]));
+    for example in check["examples"].as_array().into_iter().flatten() {
+        logger.info(&format!("  {}", example.as_str().unwrap_or_default()));
+    }
 }
 
 fn log_session(logger: &Logger, session: &session::Session) {
@@ -309,6 +395,8 @@ fn capture(
     let mut sniffer = GameSniffer::new().set_initial_keys(keys);
     let mut session = Session::default(); // разовый режим
     let mut watch = args.watch.then(Watch::new);
+    let mut results = Results::default();
+    let mut output = Output::new(args.out.clone());
     let mut packets = 0u64;
     let parent = args.parent_pid.and_then(win::Parent::open);
     let started = Instant::now();
@@ -346,14 +434,23 @@ fn capture(
         if let Some(watch) = watch.as_mut() {
             if let Some(done) = watch.take_complete(now) {
                 log_session(logger, &done.session);
-                match save_result(args, db, &done.session) {
-                    Ok(mut event) => {
-                        event["n"] = json!(watch.captures());
-                        status.emit(event);
-                    }
+                if let Some(check) = done.check {
+                    log_check(logger, &check);
+                    status.emit(check);
+                }
+                match results.done(db, &done.session) {
+                    Ok((json, event)) => output.submit(json, event).into_iter().for_each(|e| status.emit(e)),
                     Err(message) => status.error(Outcome::Internal, &message), // слушаем дальше
                 }
             }
+            if let Some(state) = watch.take_live(now) {
+                match results.live(db, &state) {
+                    Ok(Some((json, event))) => output.submit(json, event).into_iter().for_each(|e| status.emit(e)),
+                    Ok(None) => {}
+                    Err(message) => status.error(Outcome::Internal, &message),
+                }
+            }
+            output.retry().into_iter().for_each(|e| status.emit(e));
         } else if session.is_complete(now) {
             break Outcome::Done;
         } else if now.duration_since(started) >= args.timeout {
@@ -465,6 +562,7 @@ fn replay(args: &Args, path: &Path, status: &mut Status, logger: &Logger) -> Out
     };
     let mut sniffer = GameSniffer::new().set_initial_keys(keys);
     let mut watch = Watch::new();
+    let mut results = Results::default();
     let start = Instant::now();
     let first = frames.first().map_or(0, |f| f.ms);
     let mut next_tick = first;
@@ -477,7 +575,9 @@ fn replay(args: &Args, path: &Path, status: &mut Status, logger: &Logger) -> Out
         let now = start + Duration::from_millis(frame.ms.saturating_sub(first));
         while next_tick <= frame.ms {
             dump.replay_ms = Some(next_tick);
-            dump.tick(start + Duration::from_millis(next_tick - first));
+            let tick = start + Duration::from_millis(next_tick - first);
+            dump.tick(tick);
+            watch.tick(tick, true, 0).into_iter().for_each(|e| status.emit(e));
             next_tick += 1000;
         }
         dump.replay_ms = Some(frame.ms);
@@ -495,7 +595,18 @@ fn replay(args: &Args, path: &Path, status: &mut Status, logger: &Logger) -> Out
                 }
                 if let Some(done) = watch.take_complete(now) {
                     log_session(logger, &done.session);
-                    status.emit(json!({"event": "done", "n": watch.captures()}));
+                    if let Some(check) = done.check {
+                        log_check(logger, &check);
+                        status.emit(check);
+                    }
+                    if let Ok((_, event)) = results.done(&db, &done.session) {
+                        status.emit(event);
+                    }
+                }
+                if let Some(state) = watch.take_live(now)
+                    && let Ok(Some((_, event))) = results.live(&db, &state)
+                {
+                    status.emit(event); // файл результата при прогоне не пишем
                 }
             }
             Ok(None) => {}
@@ -533,6 +644,24 @@ mod tests {
         assert_eq!(r.component, Some(12));
         assert!(parse(&["--timeout"]).is_err());
         assert!(parse(&["--what"]).is_err());
+    }
+
+    #[test]
+    fn output_retries_until_rename_succeeds() {
+        let dir = std::env::temp_dir().join(format!("vesper-output-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let path = dir.join("result.json");
+        fs::create_dir_all(&path).unwrap(); // на месте файла папка: переименование не пройдёт, как с занятым файлом
+        let mut output = Output::new(Some(path.clone()));
+        assert!(output.submit(b"{\"n\":1}".to_vec(), json!({"event": "done", "n": 1})).is_empty());
+        assert!(output.submit(b"{\"n\":2}".to_vec(), json!({"event": "live", "n": 2})).is_empty());
+        assert!(output.retry().is_empty());
+        fs::remove_dir(&path).unwrap();
+        let events = output.retry();
+        assert_eq!(events.iter().map(|e| e["n"].as_u64().unwrap()).collect::<Vec<_>>(), [1, 2], "оба события, по порядку");
+        assert_eq!(fs::read(&path).unwrap(), b"{\"n\":2}", "в файле последнее");
+        assert!(output.retry().is_empty());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

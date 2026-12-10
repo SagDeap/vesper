@@ -10,15 +10,16 @@ use std::collections::{BTreeMap, HashMap};
 use anime_game_data::{AnimeGameData, SkillType};
 use auto_artifactarium::r#gen::protos::{AvatarInfo, Item};
 use serde::Serialize;
+use serde_json::{Map, Value, json};
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TalentLevel {
     pub auto: u32,
     pub skill: u32,
     pub burst: u32,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Character {
     pub key: String,
     pub level: u32,
@@ -27,7 +28,7 @@ pub struct Character {
     pub talent: TalentLevel,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Weapon {
     pub key: String,
     pub level: u32,
@@ -37,7 +38,7 @@ pub struct Weapon {
     pub lock: bool,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Good {
     pub format: &'static str,
     pub version: u32,
@@ -105,6 +106,30 @@ pub fn export(
         materials,
         material_ids,
     }
+}
+
+/// Что поменялось между двумя записями GOOD, для события live и журнала. Пропавший материал - 0.
+pub fn changes(old: Option<&Good>, new: &Good) -> Value {
+    let empty = BTreeMap::new();
+    let old_ids = old.map_or(&empty, |g| &g.material_ids);
+    let mut materials = Map::new();
+    for (id, count) in &new.material_ids {
+        if old_ids.get(id) != Some(count) {
+            materials.insert(id.to_string(), json!(count));
+        }
+    }
+    for id in old_ids.keys().filter(|id| !new.material_ids.contains_key(id)) {
+        materials.insert(id.to_string(), json!(0));
+    }
+    let characters: Vec<&str> = new
+        .characters
+        .iter()
+        .filter(|c| !old.is_some_and(|o| o.characters.contains(c)))
+        .map(|c| c.key.as_str())
+        .collect();
+    let weapons: Vec<&str> =
+        new.weapons.iter().filter(|w| !old.is_some_and(|o| o.weapons.contains(w))).map(|w| w.key.as_str()).collect();
+    json!({"materials": materials, "characters": characters, "weapons": weapons})
 }
 
 fn export_characters(db: &AnimeGameData, avatars: &[AvatarInfo]) -> Vec<Character> {
@@ -194,7 +219,36 @@ fn export_materials(db: &AnimeGameData, items: &[Item]) -> BTreeMap<String, u64>
 
 #[cfg(test)]
 mod tests {
-    use super::to_good_key;
+    use super::*;
+
+    fn good(materials: &[(u32, u64)], level: u32) -> Good {
+        Good {
+            format: "GOOD",
+            version: 3,
+            source: "Vesper",
+            characters: vec![Character {
+                key: "Nahida".into(),
+                level,
+                constellation: 0,
+                ascension: 2,
+                talent: TalentLevel { auto: 1, skill: 2, burst: 1 },
+            }],
+            weapons: vec![],
+            materials: BTreeMap::new(),
+            material_ids: materials.iter().copied().collect(),
+        }
+    }
+
+    #[test]
+    fn changes_lists_only_what_differs() {
+        let old = good(&[(104003, 447), (104002, 10), (202, 1000)], 50);
+        let new = good(&[(104003, 443), (202, 1000)], 51);
+        let changed = changes(Some(&old), &new);
+        assert_eq!(changed["materials"], serde_json::json!({"104003": 443, "104002": 0}));
+        assert_eq!(changed["characters"], serde_json::json!(["Nahida"]));
+        assert_eq!(changed["weapons"], serde_json::json!([]));
+        assert_eq!(changes(Some(&new), &new)["materials"], serde_json::json!({}));
+    }
 
     #[test]
     fn good_keys() {
