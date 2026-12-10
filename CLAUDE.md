@@ -49,7 +49,7 @@ python tools/build.py                            # помощник capture, dis
 python tools/build.py --no-installer             # без Inno Setup
 python tools/build.py --capture-only             # только vesper-capture.exe
 python tools/installer_art.py                     # картинки и раскладка установщика (нужен cache/ с иконками и «Событиями»)
-cd capture && cargo test --release --locked      # тесты помощника на Rust
+cd capture && cargo test --release --locked -p vesper-capture -p auto-artifactarium   # тесты помощника на Rust
 ```
 
 Для помощника захвата нужны Rust (https://rustup.rs) и MSVC Build Tools с C++ и Windows SDK. Без cargo Vesper
