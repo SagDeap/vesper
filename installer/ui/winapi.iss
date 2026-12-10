@@ -1,4 +1,4 @@
-﻿// Функции Windows для своего мастера: таймер, рисование, прозрачность окна, курсор.
+﻿// Функции Windows для своего мастера: таймер, рисование, прозрачность окна, курсор, занят ли файл.
 // Setup 32-битный: дескрипторы и указатели - NativeInt/NativeUInt/HWND, BLENDFUNCTION передаём одним DWORD.
 
 const
@@ -22,6 +22,10 @@ const
   SPI_GETCLIENTAREAANIMATION = $1042;
   RDW_UPDATENOW = $100;
   RDW_ALLCHILDREN = $80;
+  GENERIC_WRITE = $40000000;
+  OPEN_EXISTING = 3;
+  INVALID_HANDLE_VALUE = -1;
+  ERROR_SHARING_VIOLATION = 32;
 
 type
   TWinPoint = record
@@ -54,6 +58,8 @@ function SetStretchBltMode(hdc: NativeUInt; mode: Integer): Integer; external 'S
 function SetBrushOrgEx(hdc: NativeUInt; x, y: Integer; lppt: NativeUInt): BOOL; external 'SetBrushOrgEx@gdi32.dll stdcall';
 function SetBkMode(hdc: NativeUInt; mode: Integer): Integer; external 'SetBkMode@gdi32.dll stdcall';
 function AlphaBlend(hdcDest: NativeUInt; xDest, yDest, wDest, hDest: Integer; hdcSrc: NativeUInt; xSrc, ySrc, wSrc, hSrc: Integer; ftn: DWORD): BOOL; external 'AlphaBlend@msimg32.dll stdcall';
+function CreateFile(lpFileName: String; dwDesiredAccess, dwShareMode: DWORD; lpSecurityAttributes: NativeUInt; dwCreationDisposition, dwFlagsAndAttributes: DWORD; hTemplateFile: NativeUInt): NativeInt; external 'CreateFileW@kernel32.dll stdcall';
+function CloseHandle(hObject: NativeInt): BOOL; external 'CloseHandle@kernel32.dll stdcall';
 
 // BLENDFUNCTION с постоянной прозрачностью: BlendOp = AC_SRC_OVER, без альфы по пикселям
 function BlendFn(Alpha: Byte): DWORD;

@@ -174,3 +174,35 @@ end;
 #include "ui\art.iss"
 #include "ui\screens.iss"
 #include "ui\motion.iss"
+
+// Запущенный exe нельзя открыть на запись: Windows ответит «файл занят другим процессом»
+function FileBusy(const Path: String): Boolean;
+var
+  H: NativeInt;
+begin
+  Result := False;
+  if not FileExists(Path) then
+    Exit;
+  H := CreateFile(Path, GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0);
+  if H = INVALID_HANDLE_VALUE then
+    Result := DLLGetLastError = ERROR_SHARING_VIOLATION
+  else
+    CloseHandle(H);
+end;
+
+// Обновление из самого Vesper: он запускает установщик и только потом закрывается, а помощник автоимпорта
+// с правами администратора выходит ещё позже. Restart Manager закрыть их не может (у помощника права выше,
+// у Vesper.exe от PyInstaller нет окна), и тихая установка молча отменялась. Поэтому сначала ждём, пока
+// оба exe освободятся. Вызывается до проверки занятых файлов (CloseApplications).
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Deadline: DWORD;
+begin
+  Result := '';
+  if not IsRelaunch then
+    Exit;
+  Deadline := GetTickCount + 60000;
+  while (FileBusy(ExpandConstant('{app}\{#AppExe}')) or FileBusy(ExpandConstant('{app}\vesper-capture.exe')))
+        and (GetTickCount < Deadline) do
+    Sleep(250);
+end;
