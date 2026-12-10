@@ -4,7 +4,9 @@ import copy
 import dataclasses
 import math
 import unittest
+from unittest import mock
 
+from vesper import plan_news as plan_news_module
 from vesper.gamedata import CHARACTER_EXP_ITEMS, MORA, GameData
 from vesper.plan_news import news_text, plan_news
 from vesper.storage import PlanEntry, UserState, requirements_for
@@ -54,6 +56,14 @@ class PlanNewsTest(unittest.TestCase):
         needed = {m for mid in requirements_for(GD, self.ganyu).materials for m in GD.family(mid)}
         unused = next(mid for mid in sorted(GD.materials) if mid not in needed and GD.material(mid).group != "mora_exp")
         self.assertEqual(self.news({}, {unused: 100}), [])
+
+    def test_batch_without_plan_materials_skips_allocation(self):
+        """Цветок не из плана - самая частая пачка: на неё не считаем распределение вовсе."""
+        needed = {m for mid in requirements_for(GD, self.ganyu).materials for m in GD.family(mid)}
+        unused = next(mid for mid in sorted(GD.materials) if mid not in needed and GD.material(mid).group != "mora_exp")
+        with mock.patch.object(plan_news_module, "allocate", wraps=plan_news_module.allocate) as spy:
+            self.assertEqual(self.news({unused: 1}, {unused: 2}), [])
+        self.assertEqual(spy.call_count, 0)
 
     def test_step_talent(self):
         full = stock_for(self.step(self.ganyu, talents=[[6, 6], [8, 9], [6, 6]]))

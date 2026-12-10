@@ -12,10 +12,10 @@ import dataclasses
 
 from . import farming
 from .allocate import AllocationResult, allocate
-from .auto_import import level_text, plan_progress, progress_change
+from .auto_import import level_text, plan_progress, plan_signature, progress_change
 from .calc import LEVEL_CAPS, TALENT_CAPS, Requirements, ascension_phase
 from .farming import BOSS, TALENT, WEAPON, WEEKLY, FarmTask
-from .gamedata import GameData
+from .gamedata import CHARACTER_EXP_ITEMS, MORA, WEAPON_EXP_ITEMS, GameData
 from .i18n import N_, plural, tr
 from .storage import PlanEntry, UserState, requirements_for
 
@@ -112,8 +112,27 @@ def _task_name(gd: GameData, task: FarmTask) -> str:
     return boss.name if boss else gd.material(min(task.missing, key=lambda m: gd.material(m).sort_key)).name
 
 
+def _plan_materials(gd: GameData, state: UserState) -> set[int]:
+    """Всё, от чего зависит распределение: материалы целей с цепочками крафта, книги опыта, руда и мора."""
+    mids = {MORA, *(m for m, _ in CHARACTER_EXP_ITEMS), *(m for m, _ in WEAPON_EXP_ITEMS)}
+    for e in state.plan:
+        if e.enabled:
+            for mid in requirements_for(gd, e).materials:
+                mids.update(gd.family(mid))
+    return mids
+
+
+def _untouched(gd: GameData, before: UserState, after: UserState) -> bool:
+    """Пачка не тронула ни целей, ни их материалов: новостей быть не может. Это почти каждая пачка на прогулке."""
+    if plan_signature(before) != plan_signature(after) or before.allow_craft != after.allow_craft:
+        return False
+    return all(before.inventory.get(m, 0) == after.inventory.get(m, 0) for m in _plan_materials(gd, after))
+
+
 def plan_news(gd: GameData, before: UserState, after: UserState) -> list[str]:
     """Новости для плашки по порядку: вся цель, шаг, меньше забегов, материал закрыт, прокачка."""
+    if _untouched(gd, before, after):
+        return []
     old_result, new_result = _allocation(gd, before), _allocation(gd, after)
     entries = [e for e in after.plan if e.enabled]
     old_entries = {e.uid for e in before.plan if e.enabled}

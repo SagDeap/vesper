@@ -144,6 +144,7 @@ class InventoryTab(QWidget):
             flow = FlowLayout(flow_host, spacing=10)
             for mat in mats:
                 cell = InventoryCell(gd, mat, icons, state.inventory.get(mat.id, 0), self._on_value)
+                cell.spin.editingFinished.connect(lambda mid=mat.id: self._resync(mid))
                 self.cells[mat.id] = cell
                 flow.addWidget(cell)
             sl.addWidget(flow_host)
@@ -177,6 +178,16 @@ class InventoryTab(QWidget):
                 cell.spin.setValue(self.state.inventory.get(mid, 0))
                 cell.spin.blockSignals(False)
             cell.set_need(self._needs.get(mid, 0))
+
+    def _resync(self, mid: int):
+        """Фокус ушёл из поля: если живая пачка его пропустила, показываем то, что на складе."""
+        spin = self.cells[mid].spin
+        value = self.state.inventory.get(mid, 0)
+        if spin.value() != value:
+            spin.blockSignals(True)
+            spin.setValue(value)
+            spin.blockSignals(False)
+            self.cells[mid].set_need(self._needs.get(mid, 0))
 
     def set_live(self, on: bool):
         """Склад живой: правки руками продержатся только до следующего изменения в игре."""

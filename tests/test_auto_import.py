@@ -146,6 +146,22 @@ class AutoImportTest(unittest.TestCase):
         self.assertEqual(results[1].data["materialIds"]["104003"], 150)
         poll_until(self, ai, lambda _: ai.status().kind == LOST)
 
+    def test_unreadable_result_is_read_again(self):
+        """Файл теперь переписывается часто, и чтение на Windows может сорваться: вход не должен потеряться."""
+        ai = self.make("watch_live")
+        ai.start()
+        real, calls = ai.run.result, []
+
+        def flaky():
+            calls.append(1)
+            return None if len(calls) == 1 else real()
+
+        ai.run.result = flaky
+        first = poll_until(self, ai, bool)[0]
+        self.assertGreater(len(calls), 1)
+        self.assertFalse(first.live, "вход пришёл бы живой пачкой")
+        self.assertEqual(first.data["materialIds"]["104003"], 120)
+
     def test_no_data_is_a_problem_not_a_failure(self):
         ai = self.make("watch_no_data")
         ai.start()

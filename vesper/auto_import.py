@@ -197,12 +197,11 @@ class AutoImport:
         self._tracker.update(new)
         result = None
         if self._tracker.last_n > self._last_n:
-            live = self._tracker.last_login_n <= self._last_n
-            self._last_n = self._tracker.last_n
             data = run.result()
-            if data is not None:
+            if data is not None:  # не прочитался - номер не двигаем, попробуем на следующем опросе
+                result = Update(data, live=self._tracker.last_login_n <= self._last_n)
+                self._last_n = self._tracker.last_n
                 self.updated_at = datetime.now()
-                result = Update(data, live)
         if code is not None:  # остановленные уже в _leaving, так что любой выход здесь - неожиданный
             self.failure = capture.explain(code, run) or capture.Failure(
                 tr("Помощник завершился с ошибкой"),
