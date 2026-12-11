@@ -35,6 +35,9 @@ pub const LOST_WAIT: Duration = Duration::from_secs(10);
 pub const LOST_FRAMES: u32 = 20;
 /// Сколько расхождений сверки показывать в событии live_check.
 const CHECK_EXAMPLES: usize = 10;
+/// Игра шлёт рукопожатие пачкой, вживую - десять раз за одну десятую секунды. Повтор раньше этого и без
+/// расшифрованных команд между ними - тот же вход.
+const HANDSHAKE_REPEAT: Duration = Duration::from_secs(5);
 
 /// Результат входа и, если была живая модель прошлого входа, сверка с ней.
 pub struct Done {
@@ -104,8 +107,14 @@ impl Watch {
         self.game_packets += 1;
         let from_server = direction == Some(PacketDirection::Received);
         if matches!(packet, GamePacket::Connection(ConnectionPacket::HandshakeRequested)) {
-            // сверять есть смысл только с моделью прямо перед этим входом и только без обрыва
-            self.previous = self.live.take().filter(|live| !live.lost).map(|live| live.model);
+            // сверять есть смысл только с моделью прямо перед этим входом и только без обрыва,
+            // а повтор рукопожатия того же входа её не трогает
+            let repeat = self.live.is_none()
+                && self.session.commands == 0
+                && self.reading_since.is_some_and(|since| now.duration_since(since) < HANDSHAKE_REPEAT);
+            if !repeat {
+                self.previous = self.live.take().filter(|live| !live.lost).map(|live| live.model);
+            }
             self.session = Session::default();
             self.listening = true;
             self.reading_since = Some(now);
@@ -404,6 +413,19 @@ mod tests {
         assert_eq!(check["event"], "live_check");
         assert_eq!(check["mismatch"], 1, "в модели 9, а свежий снимок говорит 5");
         assert_eq!(check["examples"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn repeated_handshakes_of_one_relogin_keep_the_model_for_the_check() {
+        let t0 = Instant::now();
+        let mut w = Watch::new();
+        login(&mut w, t0);
+        let t1 = t0 + Duration::from_secs(100);
+        for _ in 0..9 {
+            w.feed(handshake(), RECV, t1); // так было вживую: десять рукопожатий на один вход
+        }
+        let check = login(&mut w, t1).check.expect("сверка с моделью до перезахода");
+        assert_eq!(check["mismatch"], 0);
     }
 
     #[test]
