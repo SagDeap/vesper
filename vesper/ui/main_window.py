@@ -159,7 +159,6 @@ class MainWindow(QMainWindow):
         self.auto_panel.toggled.connect(self._on_auto_import_toggled)
         self.auto_panel.retry.connect(self._start_auto_import)
         lay.addWidget(self.auto_panel)
-        self._render_auto_import()
         lay.addSpacing(10)
 
         update = button(tr("Обновить базу"), "", svg_icon("refresh", TEXT, 16))
@@ -251,6 +250,7 @@ class MainWindow(QMainWindow):
         self.timeline.feed_updated.connect(self._recalc_timer.start)  # новые даты молитв для «успеваете ли»
         self.today.new_day.connect(self._recalc_timer.start)
         self.inventory.import_requested.connect(self.open_import)
+        self._render_auto_import()  # и панель, и новый «Склад» должны знать, живой ли склад
         self._go(max(current, 0))
         self._update_version_label()
         self.recalc()
