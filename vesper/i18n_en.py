@@ -265,6 +265,10 @@ EN_TEXTS: dict[str, str] = {
     "карточки можно перетаскивать": "cards can be dragged",
     "Убрать «{name}» из плана?": "Remove \"{name}\" from the plan?",
 
+    # карточка цели картинкой (ui/share_card, share_dialog)
+    "Собрано": "Collected",
+    "Цель уже достигнута": "Goal already reached",
+
     # --- экран «Склад» (inventory_tab)
     "нужно {n}": "need {n}",
     "Сколько у вас сейчас материалов. Всё сохраняется само.": "How many materials you have now. Everything saves automatically.",

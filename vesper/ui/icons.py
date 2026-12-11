@@ -77,6 +77,18 @@ class IconStore(QObject):
         self._waiting[name] = [callback]
         self._fetch(name, 0)
 
+    def load(self, name: str) -> QPixmap | None:
+        """Картинка из памяти или с диска, без сети. В память не кладём: арт с молитвы занимает до 8 МБ."""
+        if name in self._raw:
+            return self._raw[name]
+        for ext in ("png", "webp"):
+            path = self._dir / f"{name}.{ext}"
+            if name and path.exists():
+                pm = QPixmap(str(path))
+                if not pm.isNull():
+                    return pm
+        return None
+
     def is_cached(self, name: str) -> bool:
         return name in self._raw or any((self._dir / f"{name}.{ext}").exists() for ext in ("png", "webp"))
 
@@ -209,6 +221,7 @@ _SVG = {
     "file": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
     "help": '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
     "megaphone": '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+    "share": '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
     "external": '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8'
                 'a2 2 0 0 1 2-2h6"/>',
 }
