@@ -15,9 +15,9 @@ pub const PROP_MORA: u32 = 10016;
 /// Свойства игрока (PROP_PLAYER_*) лежат в диапазоне 10000-10999.
 const PLAYER_PROPS: std::ops::Range<u32> = 10000..11000;
 /// Свойство персонажа PROP_LEVEL.
-const PROP_LEVEL: u32 = 4001;
+pub(crate) const PROP_LEVEL: u32 = 4001;
 /// id персонажей начинаются с 10000002 (Аяка) и пока не дошли до 10001000.
-const AVATAR_IDS: std::ops::Range<u32> = 10_000_000..11_000_000;
+pub(crate) const AVATAR_IDS: std::ops::Range<u32> = 10_000_000..11_000_000;
 /// В пакете склада сотни предметов, а в мелких уведомлениях об изменениях - единицы.
 const MIN_ITEMS: usize = 10;
 
@@ -29,7 +29,7 @@ pub enum Wire<'a> {
     Fixed,
 }
 
-fn read_varint(data: &mut &[u8]) -> Option<u64> {
+pub(crate) fn read_varint(data: &mut &[u8]) -> Option<u64> {
     let mut value = 0u64;
     for shift in (0..64).step_by(7) {
         let (&byte, rest) = data.split_first()?;
@@ -92,7 +92,7 @@ fn best_list<T>(data: &[u8], min_len: usize, parse: impl Fn(&[u8]) -> Option<T>)
         .max_by_key(Vec::len)
 }
 
-fn parse_item(bytes: &[u8]) -> Option<Item> {
+pub(crate) fn parse_item(bytes: &[u8]) -> Option<Item> {
     let item = Item::parse_from_bytes(bytes).ok()?;
     let plausible = (1..AVATAR_IDS.start).contains(&item.item_id)
         && item.guid != 0

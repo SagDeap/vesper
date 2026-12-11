@@ -2,10 +2,12 @@
 
 import time
 import unittest
+from datetime import datetime, timedelta
 
 from tests.test_capture import FAKE, fake_launcher
 from vesper import auto_import, capture
-from vesper.auto_import import FAILED, OFF, PROBLEM, READING, STARTING, WAITING, AutoImport, watch_status
+from vesper.auto_import import (FAILED, LIVE, LOST, OFF, PROBLEM, READING, STARTING, WAITING, AutoImport,
+                                 WatchTracker, plan_signature, updated_ago, watch_status)
 from vesper.gamedata import MORA, GameData
 from vesper.good_import import apply_good, parse_good
 from vesper.i18n import fmt_short
@@ -23,16 +25,60 @@ class WatchStatusTest(unittest.TestCase):
         self.assertEqual(watch_status(ev("started")).kind, STARTING)
         self.assertEqual(watch_status(ev("started", "capturing")).kind, WAITING)
 
-    def test_reading_after_login_and_waiting_after_done(self):
+    def test_reading_after_login_and_live_after_done(self):
         events = ev("started", "capturing", "traffic", "login")
         self.assertEqual(watch_status(events).kind, READING)
-        self.assertEqual(watch_status(events + ev("items", "done")).kind, WAITING)
+        self.assertEqual(watch_status(events + ev("items", "done")).kind, LIVE)
+
+    def test_live_after_done_and_lost(self):
+        events = ev("capturing", "login") + [{"event": "done", "n": 1}]
+        status = watch_status(events)
+        self.assertEqual((status.kind, status.text), (LIVE, "склад живой"))
+        self.assertIn("Правки склада руками заменит игра", status.detail)
+        self.assertEqual(watch_status(events + [{"event": "live", "n": 2}]).kind, LIVE)
+        lost = watch_status(events + ev("live_lost"))
+        self.assertEqual((lost.kind, lost.text), (LOST, "склад мог отстать"))
+        self.assertIn("Паймон", lost.detail)
+        self.assertEqual(watch_status(events + ev("live_lost", "login")).kind, READING)
+
+    def test_game_closed_ends_live(self):
+        events = ev("capturing", "login") + [{"event": "done", "n": 1}]
+        self.assertEqual(watch_status(events + ev("game_closed")).kind, WAITING)
+        self.assertEqual(watch_status(events + ev("live_lost", "game_closed")).kind, WAITING)
+
+    def test_tracker_in_chunks_equals_all_at_once(self):
+        events = (ev("started", "capturing", "traffic", "login") + [{"event": "done", "n": 1}]
+                  + [{"event": "live", "n": n} for n in range(2, 6)] + ev("game_closed", "login")
+                  + [{"event": "done", "n": 6}, {"event": "live", "n": 7}] + ev("live_lost"))
+        whole = WatchTracker()
+        whole.update(events)
+        chunks = WatchTracker()
+        for i in range(0, len(events), 3):
+            chunks.update(events[i:i + 3])
+        self.assertEqual(chunks.status(), whole.status())
+        self.assertEqual((chunks.last_n, chunks.last_login_n), (whole.last_n, whole.last_login_n))
+        self.assertEqual((whole.last_n, whole.last_login_n, whole.status().kind), (7, 6, LOST))
+
+    def test_updated_ago(self):
+        at = datetime(2026, 12, 11, 14, 5)
+        self.assertEqual(updated_ago(at, at + timedelta(seconds=3)), "обновлён только что")
+        self.assertEqual(updated_ago(at, at + timedelta(seconds=12)), "обновлён 12 с назад")
+        self.assertEqual(updated_ago(at, at + timedelta(minutes=5, seconds=40)), "обновлён 5 мин назад")
+        self.assertEqual(updated_ago(at, at + timedelta(hours=2)), "обновлён в 14:05")
+
+    def test_plan_signature_ignores_inventory(self):
+        state = UserState(inventory={104003: 5}, plan=[PlanEntry(kind="character", key="ganyu")])
+        before = plan_signature(state)
+        state.inventory[104003] = 50
+        self.assertEqual(plan_signature(state), before)
+        state.plan[0].talents[1][0] = 2
+        self.assertNotEqual(plan_signature(state), before)
 
     def test_relogin_until_new_login(self):
         events = ev("capturing", "traffic", "need_relogin")
         status = watch_status(events)
         self.assertEqual(status.kind, PROBLEM)
-        self.assertIn("Паймон", status.detail)
+        self.assertIn("закройте игру целиком", status.detail)
         self.assertEqual(watch_status(events + ev("login")).kind, READING)
 
     def test_no_data_mentions_packet_loss_only_when_lost(self):
@@ -80,16 +126,41 @@ class AutoImportTest(unittest.TestCase):
         ai = self.make("watch")
         self.assertEqual(ai.status().kind, OFF)
         self.assertTrue(ai.start())
-        results = poll_until(self, ai, lambda r: r and r[-1]["characters"][0]["level"] == 90)
+        results = poll_until(self, ai, lambda r: r and r[-1].data["characters"][0]["level"] == 90)
         self.assertIn(len(results), (1, 2))  # если оба входа успели до опроса, в файле уже второй
+        self.assertFalse(any(r.live for r in results), "это входы, а не живые пачки")
         self.assertIsNotNone(ai.updated_at)
         self.assertTrue(ai.running, "в режиме наблюдения помощник не выходит сам")
-        self.assertEqual(ai.status().kind, WAITING)
+        self.assertEqual(ai.status().kind, LIVE)
         workdir = ai.run.dir
         ai.stop()
         self.assertEqual(ai.status().kind, OFF)
         ai.shutdown(10)
         self.assertFalse(workdir.exists())
+
+    def test_live_update_is_marked_live(self):
+        ai = self.make("watch_live")
+        ai.start()
+        results = poll_until(self, ai, lambda r: len(r) == 2)
+        self.assertEqual([r.live for r in results], [False, True])
+        self.assertEqual(results[1].data["materialIds"]["104003"], 150)
+        poll_until(self, ai, lambda _: ai.status().kind == LOST)
+
+    def test_unreadable_result_is_read_again(self):
+        """Файл теперь переписывается часто, и чтение на Windows может сорваться: вход не должен потеряться."""
+        ai = self.make("watch_live")
+        ai.start()
+        real, calls = ai.run.result, []
+
+        def flaky():
+            calls.append(1)
+            return None if len(calls) == 1 else real()
+
+        ai.run.result = flaky
+        first = poll_until(self, ai, bool)[0]
+        self.assertGreater(len(calls), 1)
+        self.assertFalse(first.live, "вход пришёл бы живой пачкой")
+        self.assertEqual(first.data["materialIds"]["104003"], 120)
 
     def test_no_data_is_a_problem_not_a_failure(self):
         ai = self.make("watch_no_data")

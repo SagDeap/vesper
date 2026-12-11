@@ -91,6 +91,9 @@ class InventoryTab(QWidget):
         import_btn.clicked.connect(self.import_requested.emit)
         actions.addWidget(import_btn)
         lay.addLayout(head)
+        self.live_note = label(tr("Склад живой: правки руками заменит игра."), "muted")
+        lay.addWidget(self.live_note)
+        self.live_note.setVisible(False)
 
         bar = QHBoxLayout()
         bar.setSpacing(10)
@@ -141,6 +144,7 @@ class InventoryTab(QWidget):
             flow = FlowLayout(flow_host, spacing=10)
             for mat in mats:
                 cell = InventoryCell(gd, mat, icons, state.inventory.get(mat.id, 0), self._on_value)
+                cell.spin.editingFinished.connect(lambda mid=mat.id: self._resync(mid))
                 self.cells[mat.id] = cell
                 flow.addWidget(cell)
             sl.addWidget(flow_host)
@@ -169,10 +173,26 @@ class InventoryTab(QWidget):
 
     def reload_values(self):
         for mid, cell in self.cells.items():
-            cell.spin.blockSignals(True)
-            cell.spin.setValue(self.state.inventory.get(mid, 0))
-            cell.spin.blockSignals(False)
+            if not cell.spin.hasFocus():  # человек как раз вводит число: живая пачка его не перебивает
+                cell.spin.blockSignals(True)
+                cell.spin.setValue(self.state.inventory.get(mid, 0))
+                cell.spin.blockSignals(False)
             cell.set_need(self._needs.get(mid, 0))
+
+    def _resync(self, mid: int):
+        """Фокус ушёл из поля: если живая пачка его пропустила, показываем то, что на складе."""
+        spin = self.cells[mid].spin
+        value = self.state.inventory.get(mid, 0)
+        if spin.value() != value:
+            spin.blockSignals(True)
+            spin.setValue(value)
+            spin.blockSignals(False)
+            self.cells[mid].set_need(self._needs.get(mid, 0))
+
+    def set_live(self, on: bool):
+        """Склад живой: правки руками продержатся только до следующего изменения в игре."""
+        if self.live_note.isVisibleTo(self) != on:
+            self.live_note.setVisible(on)
 
     def set_plan_needs(self, needs: dict[int, int], exp_needs: dict[str, int]):
         """needs - сколько каждого материала требует весь план (без учёта склада)."""

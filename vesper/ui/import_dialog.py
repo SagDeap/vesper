@@ -333,11 +333,13 @@ class ImportDialog(QDialog):
         hints = []
         started_with_game = any(e.get("game_running") for e in run.events if e["event"] == "capturing")
         if run.saw("need_relogin"):
-            hints.append(_warn(tr("Игра уже в мире."), tr("Захват ловит только новый вход: выйдите через меню Паймон "
-                                                         "на экран входа и зайдите снова.")))
+            hints.append(_warn(tr("Нужно перезапустить игру."),
+                               tr("Захват не застал первый вход в мир после запуска игры, а ключ шифрования игра "
+                                  "получает только при нём. Закройте игру целиком и запустите снова, Vesper подождёт.")))
         elif started_with_game and not logged_in:
-            hints.append(_warn(tr("Игра уже запущена."), tr("Если вы уже в мире, выйдите через меню Паймон на экран "
-                                                           "входа и зайдите снова: захват ловит только новый вход.")))
+            hints.append(_warn(tr("Игра уже запущена."),
+                               tr("Если вы ещё не вошли в мир, просто войдите. Если уже в мире, закройте игру целиком "
+                                  "и запустите снова: захват должен застать первый вход после запуска игры.")))
         if run.saw("packet_loss") and not (items and chars):
             hints.append(_warn(tr("Windows теряет пакеты."), tr("Если данные так и не появятся, повторите с "
                                                                 "включённым пунктом про RSC.")))
@@ -420,8 +422,9 @@ class ImportDialog(QDialog):
         if info.through_vpn:
             hints.append(self._vpn_text(info))
         if info.game_running:
-            hints.append(_warn(tr("Игра уже запущена."), tr("Ничего страшного: нажмите «Начать», а потом выйдите "
-                                                           "через меню Паймон на экран входа и зайдите снова.")))
+            hints.append(_warn(tr("Игра уже запущена."),
+                               tr("Если вы ещё не в мире, нажмите «Начать» и войдите. Если уже в мире, нажмите "
+                                  "«Начать», закройте игру целиком и запустите снова.")))
         return "<br><br>".join(hints)
 
     def _on_network(self, info: RouteInfo | None):

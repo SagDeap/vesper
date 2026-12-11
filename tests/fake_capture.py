@@ -2,7 +2,8 @@
 
 Сценарий задаёт переменная окружения FAKE_CAPTURE: ok, relogin, wait_stop, crash. С --watch, как
 настоящий помощник в режиме наблюдения, после результатов ждёт stop-файла: watch (два входа подряд),
-watch_relogin (игра уже в мире, потом перезашли), watch_no_data (вход есть, данных нет), watch_crash.
+watch_relogin (игра уже в мире, потом перезашли), watch_no_data (вход есть, данных нет), watch_crash,
+watch_live (вход, через полсекунды живая пачка, потом обрыв потока).
 """
 
 import json
@@ -24,6 +25,12 @@ GOOD_2 = {
     "characters": [{**GOOD["characters"][0], "level": 90}],
     "materials": {"HerosWit": 20, "Mora": 4320000},
     "materialIds": {"104003": 20, "202": 4320000, "999999": 3},
+}
+# живая пачка после первого входа: подобрали книги
+GOOD_LIVE = {
+    **GOOD,
+    "materials": {"HerosWit": 150, "Mora": 4200000},
+    "materialIds": {"104003": 150, "202": 4200000, "999999": 3},
 }
 
 
@@ -74,6 +81,13 @@ def main() -> int:
             emit("need_relogin")
             time.sleep(0.3)
             login(GOOD, 1)
+        elif mode == "watch_live":
+            login(GOOD, 1)
+            time.sleep(0.5)
+            write_result(GOOD_LIVE)
+            emit("live", n=2, changed={"materials": {"104003": 150}, "characters": [], "weapons": []})
+            time.sleep(0.5)
+            emit("live_lost")
         elif mode == "watch_no_data":
             emit("traffic")
             emit("login")

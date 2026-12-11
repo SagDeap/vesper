@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from collections import Counter
 from datetime import datetime, timezone
@@ -26,10 +27,11 @@ from PySide6.QtWidgets import (
 
 from .. import __version__, app_update, auto_import, capture, i18n, readiness, timeline, updater
 from ..allocate import allocate
-from ..auto_import import STARTING, WatchStatus
+from ..auto_import import LIVE, STARTING, Update, WatchStatus
 from ..gamedata import GameData
 from ..good_import import apply_good, parse_good
 from ..i18n import N_, tr
+from ..plan_news import news_text, plan_news
 from ..storage import UserState, requirements_for, resolve_entry, save_state
 from .icons import IconStore, svg_icon, svg_pixmap
 from .app_update_dialog import AppUpdateDialog, UpdateChecker
@@ -77,7 +79,7 @@ class MainWindow(QMainWindow):
         self._update_checker: UpdateChecker | None = None
         helper = capture.find_helper() if capture.helper_available() else None
         self.auto_import = auto_import.AutoImport(helper)
-        self._auto_result: dict | None = None  # пришёл, пока был открыт диалог
+        self._auto_result: Update | None = None  # пришёл, пока был открыт диалог
         self._auto_timer = QTimer(self, interval=1000)
         self._auto_timer.timeout.connect(self._poll_auto_import)
         self.toast = Toast(self)
@@ -157,7 +159,6 @@ class MainWindow(QMainWindow):
         self.auto_panel.toggled.connect(self._on_auto_import_toggled)
         self.auto_panel.retry.connect(self._start_auto_import)
         lay.addWidget(self.auto_panel)
-        self._render_auto_import()
         lay.addSpacing(10)
 
         update = button(tr("Обновить базу"), "", svg_icon("refresh", TEXT, 16))
@@ -249,6 +250,7 @@ class MainWindow(QMainWindow):
         self.timeline.feed_updated.connect(self._recalc_timer.start)  # новые даты молитв для «успеваете ли»
         self.today.new_day.connect(self._recalc_timer.start)
         self.inventory.import_requested.connect(self.open_import)
+        self._render_auto_import()  # и панель, и новый «Склад» должны знать, живой ли склад
         self._go(max(current, 0))
         self._update_version_label()
         self.recalc()
@@ -408,36 +410,51 @@ class MainWindow(QMainWindow):
         self._render_auto_import()
 
     def _poll_auto_import(self):
-        result = self.auto_import.poll(int(self.winId()))
-        if result is not None:
-            self._auto_result = result
+        update = self.auto_import.poll(int(self.winId()))
+        if update is not None:
+            if self._auto_result is not None:  # под диалогом пришло несколько: в файле уже последний
+                update = Update(update.data, self._auto_result.live and update.live)
+            self._auto_result = update
         if self._auto_result is not None and QApplication.activeModalWidget() is None:
-            result, self._auto_result = self._auto_result, None  # под открытым диалогом не трогаем
-            self._apply_auto_import(result)
+            update, self._auto_result = self._auto_result, None  # под открытым диалогом не трогаем
+            self._apply_auto_import(update)
         self._render_auto_import()
         if self.auto_import.idle and self._auto_result is None:
             self._auto_timer.stop()
 
-    def _apply_auto_import(self, result: dict):
-        """Как ручной импорт с настройками по умолчанию: склад целиком, уровни и таланты целей плана."""
+    def _apply_auto_import(self, update: Update):
+        """Как ручной импорт с настройками по умолчанию: склад целиком, уровни и таланты целей плана.
+        После входа в мир плашка - сводка изменений, после живой пачки - только новости по делу (plan_news).
+        Пачки приходят часто, поэтому перестраиваем только то, что поменялось."""
         try:
-            imp = parse_good(self.gd, result)
+            imp = parse_good(self.gd, update.data)
         except ValueError:
             return
-        before, progress = dict(self.state.inventory), auto_import.plan_progress(self.state)
-        resin = auto_import.resin_counts(self.state)
+        before = copy.deepcopy(self.state)
         apply_good(self.gd, self.state, imp)
-        changes = auto_import.summarize(self.gd, before, progress, self.state, resin)
-        if not changes:
+        resin_changed = auto_import.resin_counts(before) != auto_import.resin_counts(self.state)
+        plan_changed = auto_import.plan_signature(before) != auto_import.plan_signature(self.state)
+        if before.inventory == self.state.inventory and not resin_changed and not plan_changed:
             return
-        self.plan.rebuild()
+        if plan_changed:
+            self.plan.rebuild()
         self.inventory.reload_values()
-        self.today.reload_resin()
+        if resin_changed:
+            self.today.reload_resin()
         self._on_changed()
-        self.toast.show_message(tr("Обновлено из игры:"), changes)
+        if update.live:
+            title, text = tr("По плану:"), news_text(plan_news(self.gd, before, self.state))
+        else:
+            title = tr("Обновлено из игры:")
+            text = auto_import.summarize(self.gd, before.inventory, auto_import.plan_progress(before), self.state,
+                                         auto_import.resin_counts(before))
+        if text:
+            self.toast.show_message(title, text)
 
     def _render_auto_import(self):
-        self.auto_panel.show_status(self.auto_import.status(), self.auto_import.updated_at)
+        status = self.auto_import.status()
+        self.auto_panel.show_status(status, self.auto_import.updated_at)
+        self.inventory.set_live(status.kind == LIVE)
 
     # --- тихое обновление беты при запуске
 

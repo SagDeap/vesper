@@ -83,6 +83,12 @@ mod unk_util;
 
 const PORTS: [u16; 2] = [22101, 22102];
 
+/// How many failed session key searches one login gets. A search takes ~0.2 s (3000 send
+/// times x 5 numbers of the generator), and once the seeds from the login do not lead to the
+/// key, every later packet fails the same way: searching on each of them eats a core and the
+/// capture falls behind. A couple of extra tries cover a stray packet of the old connection.
+const KEY_SEARCH_TRIES: u32 = 3;
+
 /// Top-level packet sent by the game
 pub enum GamePacket {
     Connection(ConnectionPacket),
@@ -206,6 +212,8 @@ pub struct GameSniffer {
     rsa_keys: Vec<RsaPrivateKey>,
     sent_time: Option<u64>,
     possible_seeds: Vec<u64>,
+    /// Failed session key searches since the last login, see [`KEY_SEARCH_TRIES`].
+    key_search_failures: u32,
     /// One Oodle Network stream per direction; reset on a new handshake.
     decompressors: HashMap<PacketDirection, Option<oodle::TcpDecoder>>,
 }
@@ -238,10 +246,7 @@ impl GameSniffer {
         match packet {
             ConnectionPacket::HandshakeRequested => {
                 info!("handshake requested, resetting state");
-                self.recv_kcp = None;
-                self.sent_kcp = None;
-                self.key = None;
-                self.decompressors.clear();
+                self.reset_connection();
                 Some(GamePacket::Connection(packet))
             }
             ConnectionPacket::HandshakeEstablished | ConnectionPacket::Disconnected => {
@@ -258,6 +263,21 @@ impl GameSniffer {
                 }
             }
         }
+    }
+
+    fn reset_connection(&mut self) {
+        self.recv_kcp = None;
+        self.sent_kcp = None;
+        self.key = None;
+        self.key_search_failures = 0;
+        self.decompressors.clear();
+    }
+
+    /// The session key search for this login gave up: the seeds from the login lead to no
+    /// send time near it. Usually the capture missed the first login since the game was
+    /// launched, and only a restart of the game helps. Cleared by the next handshake.
+    pub fn key_search_failed(&self) -> bool {
+        self.key_search_failures >= KEY_SEARCH_TRIES
     }
 
     fn receive_kcp_segment(
@@ -318,6 +338,9 @@ impl GameSniffer {
                     && test[test.len() - 1] == 0xAB
                 {
                     self.key.as_ref().unwrap()
+                } else if self.key_search_failed() {
+                    trace!("session key search gave up for this login");
+                    return None;
                 } else {
                     let mut discovered_key: Option<&Key> = None;
                     for &seed in &self.possible_seeds {
@@ -348,6 +371,12 @@ impl GameSniffer {
                         Some(key) => key,
                         None => {
                             error!("Couldn't bruteforce from deduced keys");
+                            if !self.possible_seeds.is_empty() {
+                                self.key_search_failures += 1;
+                                if self.key_search_failed() {
+                                    warn!("giving up on the session key until the next login");
+                                }
+                            }
                             return None;
                         }
                     }
@@ -398,6 +427,7 @@ impl GameSniffer {
                 matches_get_player_token_rsp(command.proto_data.clone(), self.rsa_keys.clone())
             {
                 self.possible_seeds = possible_seeds;
+                self.key_search_failures = 0;
                 info!(?self.possible_seeds, "setting new possible session seeds");
                 let header_command = command.parse_proto::<PacketHead>().unwrap();
                 self.sent_time = Some(header_command.sent_ms);
@@ -484,5 +514,75 @@ impl GameSniffer {
                 false
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cs_rand::Random;
+
+    const SERVER_SEED: u64 = 0x1234_5678_9abc_def0;
+    const SENT_TIME: u64 = 1_765_400_000_000;
+
+    /// The key the game derives after this login: the client seed is the first number
+    /// of a generator seeded with the send time.
+    fn session_key() -> Vec<u8> {
+        let client_seed = Random::seeded(SENT_TIME as i64 as i32).next_safe_uint64();
+        crypto::new_key_from_seed(client_seed ^ SERVER_SEED)
+    }
+
+    /// A command as it goes over the wire, encrypted with `key`.
+    fn encrypted_command(key: &[u8]) -> Vec<u8> {
+        let header = [0x08, 0x01]; // PacketHead { packet_id: 1 }
+        let body = [0x08, 0x2a];
+        let mut data = vec![0x45, 0x67];
+        data.extend_from_slice(&1234u16.to_be_bytes());
+        data.extend_from_slice(&(header.len() as u16).to_be_bytes());
+        data.extend_from_slice(&(body.len() as u32).to_be_bytes());
+        data.extend_from_slice(&header);
+        data.extend_from_slice(&body);
+        data.extend_from_slice(&[0x89, 0xab]);
+        decrypt_command(key, &mut data); // XOR both ways
+        data
+    }
+
+    /// Right after GetPlayerTokenRsp: the seeds are known, the session key is not yet.
+    fn after_login(sniffer: &mut GameSniffer) {
+        sniffer.key = Some(Dispatch(vec![0x5a; 16]));
+        sniffer.possible_seeds = vec![SERVER_SEED];
+        sniffer.sent_time = Some(SENT_TIME);
+    }
+
+    #[test]
+    fn finds_the_session_key_after_login() {
+        let mut sniffer = GameSniffer::default();
+        after_login(&mut sniffer);
+        let command = sniffer.receive_command(PacketDirection::Received, encrypted_command(&session_key()));
+        assert_eq!(command.map(|c| c.command_id), Some(1234));
+        assert!(matches!(sniffer.key, Some(Key::Session(_))));
+        assert!(!sniffer.key_search_failed());
+    }
+
+    #[test]
+    fn stops_searching_after_failures_until_the_next_login() {
+        let mut sniffer = GameSniffer::default();
+        after_login(&mut sniffer);
+        let garbage = vec![0x13; 64];
+        for _ in 0..KEY_SEARCH_TRIES {
+            assert!(sniffer.receive_command(PacketDirection::Received, garbage.clone()).is_none());
+        }
+        assert!(sniffer.key_search_failed());
+
+        // a search would find the key for this packet, but the sniffer no longer tries
+        let good = encrypted_command(&session_key());
+        assert!(sniffer.receive_command(PacketDirection::Received, good.clone()).is_none());
+        assert!(matches!(sniffer.key, Some(Dispatch(_))));
+
+        // the next login starts over
+        sniffer.reset_connection();
+        assert!(!sniffer.key_search_failed());
+        after_login(&mut sniffer);
+        assert!(sniffer.receive_command(PacketDirection::Received, good).is_some());
     }
 }

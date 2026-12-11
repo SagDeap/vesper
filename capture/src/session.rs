@@ -62,6 +62,8 @@ pub struct Session {
     both_at: Option<Instant>,
     last_new_data: Option<Instant>,
     relogin_reported: bool,
+    /// ключ после входа не подобрался, а запуск игры помощник не застал
+    missed_launch: bool,
     /// id команд, в которых нашлись данные: пригодится, если после патча что-то сломается
     pub command_ids: HashMap<&'static str, u16>,
 }
@@ -95,9 +97,21 @@ impl Session {
         }
         if !self.relogin_reported && self.handshakes == 0 && self.commands == 0 && self.packets >= RELOGIN_PACKETS {
             self.relogin_reported = true;
-            events.push(json!({"event": "need_relogin"}));
+            events.push(json!({"event": "need_relogin", "reason": "in_world"}));
         }
         events
+    }
+
+    /// Ключ после входа не подобрался, а запуск игры помощник не застал. Игра выводит ключ из числа,
+    /// которое получает при первом входе после запуска, так что поможет только её перезапуск, а не
+    /// перезаход через меню Паймон. Если запуск видели, сюда не зовут: тогда дело скорее в патче игры.
+    pub fn missed_launch(&mut self) -> Vec<Value> {
+        self.missed_launch = true;
+        if self.relogin_reported {
+            return Vec::new();
+        }
+        self.relogin_reported = true;
+        vec![json!({"event": "need_relogin", "reason": "no_key"})]
     }
 
     fn command(&mut self, command: &GameCommand, now: Instant) -> Vec<Value> {
@@ -143,7 +157,7 @@ impl Session {
     pub fn timeout_outcome(&self, game_seen: bool, packet_loss: u64) -> Outcome {
         if self.packets == 0 {
             if game_seen { Outcome::NoTraffic } else { Outcome::NoGame }
-        } else if self.commands == 0 && self.handshakes == 0 {
+        } else if self.missed_launch || self.commands == 0 && self.handshakes == 0 {
             Outcome::NeedRelogin
         } else if packet_loss > 0 {
             Outcome::PacketLoss
@@ -167,15 +181,62 @@ pub(crate) mod fixtures {
         GameCommand { command_id: id, header_len: header.len() as u16, data_len: body.len() as u32, proto_data }
     }
 
-    fn bytes_field(number: u32, bytes: &[u8], out: &mut Vec<u8>) {
-        out.push((number << 3 | 2) as u8);
-        let mut len = bytes.len();
-        while len >= 0x80 {
-            out.push((len as u8) | 0x80);
-            len >>= 7;
+    pub fn varint(mut v: u64, out: &mut Vec<u8>) {
+        while v >= 0x80 {
+            out.push((v as u8) | 0x80);
+            v >>= 7;
         }
-        out.push(len as u8);
+        out.push(v as u8);
+    }
+
+    pub fn field_varint(number: u32, value: u64, out: &mut Vec<u8>) {
+        varint(u64::from(number) << 3, out);
+        varint(value, out);
+    }
+
+    pub fn field_bytes(number: u32, bytes: &[u8], out: &mut Vec<u8>) {
+        varint(u64::from(number) << 3 | 2, out);
+        varint(bytes.len() as u64, out);
         out.extend_from_slice(bytes);
+    }
+
+    /// Предмет склада с Material, как в изменениях склада.
+    pub fn material_item(id: u32, guid: u64, count: u32) -> Vec<u8> {
+        use auto_artifactarium::r#gen::protos::Material;
+        let mut item = Item::new();
+        item.item_id = id;
+        item.guid = guid;
+        let mut m = Material::new();
+        m.count = count;
+        item.set_material(m);
+        item.write_to_bytes().unwrap()
+    }
+
+    /// Оружие целиком, как оно приходит после улучшения.
+    pub fn weapon_item(id: u32, guid: u64, level: u32, promote: u32) -> Vec<u8> {
+        use auto_artifactarium::r#gen::protos::{Equip, Weapon};
+        let mut weapon = Weapon::new();
+        weapon.level = level;
+        weapon.promote_level = promote;
+        let mut equip = Equip::new();
+        equip.set_weapon(weapon);
+        let mut item = Item::new();
+        item.item_id = id;
+        item.guid = guid;
+        item.set_equip(equip);
+        item.write_to_bytes().unwrap()
+    }
+
+    /// Запись карты свойств игрока {1: ключ, 2: PropValue}.
+    pub fn player_prop(key: u32, value: i64) -> Vec<u8> {
+        use auto_artifactarium::r#gen::protos::PropValue;
+        let mut p = PropValue::new();
+        p.type_ = key;
+        p.val = value;
+        let mut entry = Vec::new();
+        field_varint(1, u64::from(key), &mut entry);
+        field_bytes(2, &p.write_to_bytes().unwrap(), &mut entry);
+        entry
     }
 
     pub fn store(count: u32) -> Vec<u8> {
@@ -188,7 +249,7 @@ pub(crate) mod fixtures {
             let mut m = Material::new();
             m.count = 5;
             item.set_material(m);
-            bytes_field(2, &item.write_to_bytes().unwrap(), &mut body);
+            field_bytes(2, &item.write_to_bytes().unwrap(), &mut body);
         }
         body
     }
@@ -204,7 +265,7 @@ pub(crate) mod fixtures {
             p.type_ = 4001;
             p.val = 80;
             a.prop_map.insert(4001, p);
-            bytes_field(6, &a.write_to_bytes().unwrap(), &mut body);
+            field_bytes(6, &a.write_to_bytes().unwrap(), &mut body);
         }
         body
     }
@@ -262,5 +323,20 @@ mod tests {
         s.feed(GamePacket::Connection(ConnectionPacket::HandshakeRequested), t0);
         assert_eq!(s.timeout_outcome(true, 0), Outcome::NoData);
         assert_eq!(s.timeout_outcome(true, 12), Outcome::PacketLoss);
+    }
+
+    #[test]
+    fn key_not_found_after_login_asks_to_restart_the_game() {
+        let t0 = Instant::now();
+        let mut s = Session::default();
+        s.feed(GamePacket::Connection(ConnectionPacket::HandshakeRequested), t0);
+        s.feed(GamePacket::Commands(vec![command(1, vec![])]), t0); // ответ на вход ещё расшифрован
+        assert_eq!(s.timeout_outcome(true, 0), Outcome::NoData);
+        let ev = s.missed_launch();
+        assert_eq!(ev.len(), 1);
+        assert_eq!(ev[0]["event"], "need_relogin");
+        assert_eq!(ev[0]["reason"], "no_key");
+        assert!(s.missed_launch().is_empty(), "один раз");
+        assert_eq!(s.timeout_outcome(true, 3), Outcome::NeedRelogin);
     }
 }

@@ -85,8 +85,9 @@ Everything is saved automatically, `Ctrl+1` … `Ctrl+5` switch screens.
 ## Importing from the game
 
 On the Inventory screen press "Import from game" → "Start", let the helper run with administrator rights and
-enter the world. If the game is already running, log out through the Paimon menu and back in: the game only gets
-its encryption keys when you log in. A few seconds later you'll see a preview, then press "Import".
+enter the world. If you're already in the world, close the game and launch it again: the game only gets its
+encryption key on the first login after launch, and logging out through the Paimon menu won't help. A few seconds
+later you'll see a preview, then press "Import".
 
 ![Import window: the data from the game is in, and below you see how many materials will load and whose levels and talents will change](docs/screenshots/import.en.png)
 
@@ -97,15 +98,21 @@ so it's up to you whether to use it.
 
 ### Auto-import
 
-Turn on "Auto-import from game" in the sidebar, and while Vesper is open your inventory, levels and talents update
-on their own every time you enter the world. Open Vesper before the game: it asks for administrator rights once
-per launch. Entering the world replaces the whole inventory, so manual edits between logins are lost.
+Turn on "Auto-import from game" in the sidebar, and while Vesper is open your inventory, Mora, levels and talents
+update on their own right while you play: pick up a flower, run a domain, level a talent, and Vesper already knows.
+A notice pops up only when it matters for your plan, like "Nahida - enough for skill up to 9" or
+"City of Reflections - 2 runs left". Open Vesper before the game: it asks for administrator rights once per launch.
+The inventory in Vesper mirrors the game, so the game overwrites manual edits. If the sidebar says "inventory may
+be behind", Windows dropped a game packet: log out through the Paimon menu and back in.
 
 ![Auto-import: turn on the toggle, the helper waits for you to log in, then the inventory updates and a notice shows what changed](docs/screenshots/auto-import.en.gif)
 
 <details>
 <summary>If the import doesn't work</summary>
 
+- **The game was launched before Vesper.** The helper has to catch the first login after the game starts. If it
+  missed it, close the game completely and launch it again while Vesper waits. Logging out through the Paimon
+  menu won't help.
 - **VPN.** The game's traffic may be invisible through a tunnel. Turn off your VPN or exclude GenshinImpact.exe from it.
 - **RSC.** Many network cards (often Realtek) coalesce packets, and part of the data gets lost. The "Turn off RSC
   on the network adapter during the import" option is on by default, and Vesper restores the setting afterwards.

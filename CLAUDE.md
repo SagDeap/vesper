@@ -49,7 +49,7 @@ python tools/build.py                            # помощник capture, dis
 python tools/build.py --no-installer             # без Inno Setup
 python tools/build.py --capture-only             # только vesper-capture.exe
 python tools/installer_art.py                     # картинки и раскладка установщика (нужен cache/ с иконками и «Событиями»)
-cd capture && cargo test --release --locked      # тесты помощника на Rust
+cd capture && cargo test --release --locked -p vesper-capture -p auto-artifactarium   # тесты помощника на Rust
 ```
 
 Для помощника захвата нужны Rust (https://rustup.rs) и MSVC Build Tools с C++ и Windows SDK. Без cargo Vesper
@@ -87,10 +87,14 @@ cd capture && cargo test --release --locked      # тесты помощника
   auto-artifactarium, `capture/vendor/`) запускается через UAC и общается файлами: `status.jsonl`, `result.json`,
   `helper.log`, `stop`. Протокол, коды выхода и что делать после патча игры - в `capture/README.md`.
 - `vesper/auto_import.py` + `vesper/ui/auto_import.py` - автоимпорт: тумблер в боковой панели
-  (`UserState.auto_import`). Пока Vesper открыт, помощник работает с `--watch` (UAC при запуске Vesper), каждый
-  `done` с новым `n` применяется как ручной импорт (`apply_good`), что изменилось - в плашке `Toast`. Данные
-  помощник берёт только в окне после входа в мир (`capture/src/watch.rs`): список наград посреди игры не должен
-  обнулить склад. Упавший помощник сам не перезапускается, чтобы UAC не выскакивал раз за разом.
+  (`UserState.auto_import`). Пока Vesper открыт, помощник работает с `--watch` (UAC при запуске Vesper). Снимок
+  склада он берёт только в окне после входа в мир (`capture/src/watch.rs`), а дальше держит модель
+  (`capture/src/live.rs`): снимок плюс изменения от сервера по строгим правилам (`docs/live-store-findings.md`),
+  пачками `live` раз в секунду-пять. У `done` и `live` общий номер `n`, каждый новый применяется как ручной
+  импорт (`apply_good`, склад целиком), так что ручные правки склада игра перезаписывает. Плашка после входа -
+  сводка `summarize`, после живой пачки - только новости по делу (`vesper/plan_news.py`: хватает на цель или
+  на шаг, меньше забегов, материал закрыт, прокачка). `live_lost` - поток оборвался, «склад мог отстать».
+  Упавший помощник сам не перезапускается, чтобы UAC не выскакивал раз за разом.
 - `vesper/farming.py` - вкладка «Сегодня» и смола: дни подземелий по серверу (сброс в 04:00), задачи фарма
   из результата распределения, забеги с алхимией и Сном мечты, раскладка по дням с густой смолой.
   Густую игрок не вводит: `schedule()` берёт ею по 3 награды за проход и откладывает в неё смолу, которую

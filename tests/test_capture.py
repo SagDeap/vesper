@@ -86,7 +86,7 @@ class CaptureRunTest(unittest.TestCase):
         self.assertEqual(code, capture.NEED_RELOGIN)
         self.assertTrue(run.saw("need_relogin"))
         self.assertIsNone(run.result())
-        self.assertIn("Паймон", capture.explain(code, run).text)
+        self.assertIn("закройте игру целиком", capture.explain(code, run).text)
 
     def test_stop_file_cancels_quietly(self):
         run = self.make_run("wait_stop")
