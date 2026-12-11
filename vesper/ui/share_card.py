@@ -123,7 +123,7 @@ def _rarity_glow(p: QPainter, rarity: int) -> None:
     glow = QRadialGradient(center, 330)
     glow.setColorAt(0, _alpha(RARITY_BG.get(rarity, RARITY_BG[0])[1], 0.35))
     glow.setColorAt(1, _alpha(BG, 0))
-    p.fillRect(QRectF(0, 0, ART_W, SIZE.height()), glow)
+    p.fillRect(QRectF(0, 0, SIZE.width(), SIZE.height()), glow)  # не по колонке: на её краю была бы ступенька
 
 
 # --- шапка: имя, звёзды и плашки, цель, «Собрано»

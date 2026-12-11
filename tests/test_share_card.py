@@ -3,6 +3,7 @@
 import math
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -11,7 +12,8 @@ if Path("C:/Windows/Fonts").is_dir():
     os.environ.setdefault("QT_QPA_FONTDIR", "C:/Windows/Fonts")
 
 try:
-    from PySide6.QtGui import QColor, QImage, QPixmap
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QColor, QGuiApplication, QImage, QPixmap
     from PySide6.QtWidgets import QApplication
 except ImportError:
     QApplication = None
@@ -194,6 +196,12 @@ class RenderTest(unittest.TestCase):
         self.assertGreater(QColor(img.pixel(150, 450)).lightness(), 200)
         self.assertLess(QColor(img.pixel(632, 600)).lightness(), 40)
 
+    def test_rarity_glow_has_no_edge_at_art_column(self):
+        # без арта и иконки остаётся свечение редкости: на краю колонки арта (x = 600) не должно быть ступеньки
+        img = self.render(sample_card("weapon", rows=0, art=""))
+        left, right = QColor(img.pixel(598, 450)), QColor(img.pixel(602, 450))
+        self.assertLessEqual(abs(left.lightness() - right.lightness()), 1)
+
     def test_icon_store_loads_from_disk_only(self):
         from vesper.ui.icons import IconStore
 
@@ -204,6 +212,107 @@ class RenderTest(unittest.TestCase):
         store = IconStore(tmp)
         self.assertFalse(store.load("a").isNull())
         self.assertIsNone(store.load("nope"))
+
+
+def cached_icons(names: list[str]):
+    """IconStore, у которого все картинки уже на диске: в сеть он не пойдёт."""
+    from vesper.ui.icons import IconStore
+
+    tmp = Path(tempfile.mkdtemp())
+    for name in names:
+        pm = QPixmap(16, 16)
+        pm.fill(QColor("gray"))
+        pm.save(str(tmp / f"{name}.png"))
+    return IconStore(tmp)
+
+
+@unittest.skipIf(QApplication is None, "нет PySide6")
+class DialogTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def dialog(self):
+        from vesper.ui.share_dialog import ShareDialog
+
+        card = sample_card()
+        dlg = ShareDialog(None, cached_icons(image_names(card)), card)
+        self.addCleanup(self.app.sendPostedEvents, None, QEvent.Type.DeferredDelete)
+        self.addCleanup(dlg.deleteLater)
+        return dlg
+
+    def wait(self, dlg):
+        for _ in range(100):
+            if dlg.image is not None:
+                return
+            self.app.processEvents()
+
+    def test_renders_from_cache(self):
+        dlg = self.dialog()
+        got = []
+        dlg.ready.connect(lambda: got.append(True))
+        self.assertFalse(dlg.copy_btn.isEnabled())  # пока картинки нет, копировать нечего
+        self.wait(dlg)
+        self.assertEqual((dlg.image.width(), dlg.image.height()), (1600, 900))
+        self.assertEqual(got, [True])
+        self.assertTrue(dlg.copy_btn.isEnabled())
+        self.assertFalse(dlg.preview.pixmap().isNull())
+
+    def test_renders_anyway_when_images_hang(self):
+        # сеть не отвечает: через WAIT_MS рисуем из того, что есть, а не ждём таймаутов загрузки
+        from vesper.ui import share_dialog
+
+        class Hanging(type(cached_icons([]))):
+            def prefetch(self, name, done):
+                pass  # ответа не будет
+
+        old, share_dialog.WAIT_MS = share_dialog.WAIT_MS, 10
+        self.addCleanup(setattr, share_dialog, "WAIT_MS", old)
+        dlg = share_dialog.ShareDialog(None, Hanging(Path(tempfile.mkdtemp())), sample_card())
+        self.addCleanup(dlg.deleteLater)
+        for _ in range(200):
+            if dlg.image is not None:
+                break
+            self.app.processEvents()
+            time.sleep(0.005)
+        self.assertIsNotNone(dlg.image)
+        self.assertTrue(dlg.copy_btn.isEnabled())
+
+    def test_copy_puts_image_on_clipboard(self):
+        dlg = self.dialog()
+        self.wait(dlg)
+        dlg.copy_btn.click()
+        img = QGuiApplication.clipboard().image()
+        self.assertEqual((img.width(), img.height()), (1600, 900))
+
+
+@unittest.skipIf(QApplication is None, "нет PySide6")
+class PlanTabShareTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def tab(self):
+        from vesper.ui.plan_tab import PlanTab
+
+        state = UserState(inventory={P: 5}, plan=[hero_entry("Testia"), hero_entry("Other")])
+        tab = PlanTab(make_gd(), state, cached_icons([]))
+        self.addCleanup(self.app.sendPostedEvents, None, QEvent.Type.DeferredDelete)
+        self.addCleanup(tab.deleteLater)
+        return tab
+
+    def test_share_card_for(self):
+        card = self.tab().share_card_for("Other")
+        self.assertEqual((card.name, card.goal), ("Другой", "Ур. 1 → 1 · таланты 1/1/1 → 2/1/1"))
+        self.assertEqual(row(card, P).have, 0)  # 5 «Философий» забрала Тестия, она выше
+
+    def test_editor_button_shares_selected_entry(self):
+        tab = self.tab()
+        shown = []
+        tab._show_share = shown.append
+        tab.list.setCurrentRow(1)
+        tab.editor.share_btn.click()
+        self.assertEqual([c.name for c in shown], ["Другой"])
 
 
 if __name__ == "__main__":
