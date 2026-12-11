@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..allocate import AllocationResult, EntryAllocation
+from ..allocate import AllocationResult, EntryAllocation, coverage
 from ..calc import MAX_TALENT, TALENT_CAPS, ascension_phase, can_ascend, max_level
 from ..gamedata import GameData
 from ..i18n import N_, tr
@@ -31,7 +31,6 @@ from ..readiness import Readiness
 from ..storage import PlanEntry, UserState, add_to_plan, new_entry, requirements_for
 from .common import (
     build_chips,
-    coverage,
     element_color,
     entry_object,
     entry_summary,
