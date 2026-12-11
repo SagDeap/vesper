@@ -58,6 +58,9 @@ struct Live {
     batch: Option<(Instant, Instant)>,
     /// поток от сервера оборвался: до следующего входа изменения не применяем
     lost: bool,
+    /// соединение закрыто (перезаход, выход): кадры сервера после этого - не потеря пакета, а модель
+    /// годится для сверки на следующем входе. Если команды пойдут снова, разрыв был ложным.
+    closed: bool,
     last_command: Instant,
     /// кадры с данными от сервера с последней его команды
     frames: u32,
@@ -119,6 +122,11 @@ impl Watch {
             self.listening = true;
             self.reading_since = Some(now);
             self.buffer.clear();
+        }
+        if matches!(packet, GamePacket::Connection(ConnectionPacket::Disconnected))
+            && let Some(live) = self.live.as_mut()
+        {
+            live.closed = true; // разрыв шлёт и игра, и сервер
         }
         if from_server && let Some(live) = self.live.as_mut() {
             live.feed(&packet, now);
@@ -191,7 +199,7 @@ impl Watch {
             let examples: Vec<&String> = found.iter().take(CHECK_EXAMPLES).collect();
             json!({"event": "live_check", "mismatch": found.len(), "examples": examples})
         });
-        self.live = Some(Live { model, batch: None, lost: false, last_command: now, frames: 0 });
+        self.live = Some(Live { model, batch: None, lost: false, closed: false, last_command: now, frames: 0 });
         Some(Done { session, check })
     }
 
@@ -224,6 +232,7 @@ impl Watch {
         }
         if let Some(live) = self.live.as_mut()
             && !live.lost
+            && !live.closed
             && live.frames >= LOST_FRAMES
             && now.duration_since(live.last_command) >= LOST_WAIT
         {
@@ -249,6 +258,7 @@ impl Live {
                 }
                 self.frames = 0;
                 self.last_command = now;
+                self.closed = false;
                 if self.lost {
                     return;
                 }
@@ -397,6 +407,36 @@ mod tests {
             w.feed(GamePacket::Connection(ConnectionPacket::HandshakeEstablished), RECV, t1);
         }
         assert!(w.tick(t1 + Duration::from_secs(120), true, 0).is_empty(), "служебные пакеты не считаются");
+    }
+
+    #[test]
+    fn disconnect_ends_the_stream_without_live_lost() {
+        let t0 = Instant::now();
+        let mut w = Watch::new();
+        login(&mut w, t0);
+        let t1 = t0 + Duration::from_secs(30);
+        // так было вживую при перезаходе через меню Паймон: разрыв, потом кадры сервера без команд
+        w.feed(GamePacket::Connection(ConnectionPacket::Disconnected), SENT, t1);
+        for i in 0..40u64 {
+            w.feed(server_segment(), RECV, t1 + Duration::from_millis(i * 250));
+        }
+        assert!(w.tick(t1 + LOST_WAIT * 2, true, 0).is_empty(), "разрыв - не потеря пакета");
+        let check = login(&mut w, t1 + LOST_WAIT * 3).check.expect("модель до разрыва годится для сверки");
+        assert_eq!(check["mismatch"], 0);
+    }
+
+    #[test]
+    fn commands_after_a_disconnect_bring_the_detector_back() {
+        let t0 = Instant::now();
+        let mut w = Watch::new();
+        login(&mut w, t0);
+        let t1 = t0 + Duration::from_secs(30);
+        w.feed(GamePacket::Connection(ConnectionPacket::Disconnected), RECV, t1);
+        w.feed(change(9), RECV, t1); // поток жив: разрыв был ложным
+        for _ in 0..LOST_FRAMES {
+            w.feed(server_segment(), RECV, t1);
+        }
+        assert_eq!(names(&w.tick(t1 + LOST_WAIT, true, 0)), ["live_lost"]);
     }
 
     #[test]
