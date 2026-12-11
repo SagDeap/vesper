@@ -314,6 +314,19 @@ class PlanTabShareTest(unittest.TestCase):
         tab.editor.share_btn.click()
         self.assertEqual([c.name for c in shown], ["Другой"])
 
+    def test_right_click_on_card_asks_for_menu(self):
+        from PySide6.QtGui import QContextMenuEvent
+
+        tab = self.tab()
+        tab.resize(1200, 800)
+        tab.list.menu_requested.disconnect(tab._card_menu)  # само меню модальное, его не открываем
+        got = []
+        tab.list.menu_requested.connect(lambda uid, pos: got.append(uid))
+        viewport = tab.list.viewport()
+        for point in (tab.list.visualItemRect(tab.list.item(1)).center(), viewport.rect().bottomLeft()):
+            self.app.sendEvent(viewport, QContextMenuEvent(QContextMenuEvent.Reason.Mouse, point, viewport.mapToGlobal(point)))
+        self.assertEqual(got, ["Other"])  # по пустому месту под карточками меню нет
+
 
 if __name__ == "__main__":
     unittest.main()
