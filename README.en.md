@@ -55,7 +55,8 @@ python main.py
 ![A tour of Vesper 2.0: plan, inventory, auto-import from the game, allocation, Today, Events and switching the language](docs/screenshots/demo.en.gif)
 
 **Plan.** Add characters and weapons and set how far to level them and their talents. The card order is
-the priority, drag cards to change it.
+the priority, drag cards to change it. The Share button draws a goal as an image card: the wish art, how many
+materials you already have and how many are left to farm. Paste it into Discord, Telegram or Reddit.
 
 ![Character picker: search in English or Russian, filters by element, weapon and rarity](docs/screenshots/picker.en.png)
 
