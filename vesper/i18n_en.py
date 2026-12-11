@@ -265,6 +265,21 @@ EN_TEXTS: dict[str, str] = {
     "карточки можно перетаскивать": "cards can be dragged",
     "Убрать «{name}» из плана?": "Remove \"{name}\" from the plan?",
 
+    # карточка цели картинкой (ui/share_card, share_dialog)
+    "Собрано": "Collected",
+    "Цель уже достигнута": "Goal already reached",
+    "Поделиться": "Share",
+    "Поделиться картинкой": "Share as image",
+    "Картинку можно вставить в Discord или Telegram через Ctrl+V.":
+        "Paste the image into Discord or Telegram with Ctrl+V.",
+    "Готовлю картинку…": "Preparing the image…",
+    "Скопировать": "Copy",
+    "Скопировано": "Copied",
+    "Сохранить PNG…": "Save PNG…",
+    "Сохранить картинку": "Save image",
+    "Картинка PNG (*.png)": "PNG image (*.png)",
+    "Не удалось сохранить файл.": "Couldn't save the file.",
+
     # --- экран «Склад» (inventory_tab)
     "нужно {n}": "need {n}",
     "Сколько у вас сейчас материалов. Всё сохраняется само.": "How many materials you have now. Everything saves automatically.",

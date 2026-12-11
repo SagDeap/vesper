@@ -70,16 +70,6 @@ def items_used_text(gd: GameData, items: dict[int, int]) -> str:
     return ", ".join(f"{fmt_int(n)} × {gd.material(mid).name}" for mid, n in items.items()) or "-"
 
 
-def coverage(alloc: EntryAllocation | None) -> float:
-    """Доля обеспеченности цели: среднее по позициям (опыт - одна позиция)."""
-    if alloc is None:
-        return 0.0
-    parts = [min(1.0, (ln.from_stock + ln.crafted) / ln.need) for ln in alloc.lines if ln.need]
-    if alloc.exp and alloc.exp.need:
-        parts.append(min(1.0, alloc.exp.covered / alloc.exp.need))
-    return sum(parts) / len(parts) if parts else 1.0
-
-
 def enemy_title(e: Enemy) -> str:
     return e.name + (" · " + tr("элитный враг") if e.elite else "")
 

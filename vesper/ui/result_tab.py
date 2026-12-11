@@ -14,14 +14,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..allocate import AllocationResult, CraftStep, EntryAllocation
+from ..allocate import AllocationResult, CraftStep, EntryAllocation, coverage
 from ..enemies import enemy_names, farm_enemies
 from ..gamedata import GameData
 from ..i18n import tr
 from ..storage import UserState, requirements_for
 from .common import (
     build_chips,
-    coverage,
     enemy_strip,
     entry_object,
     entry_summary,

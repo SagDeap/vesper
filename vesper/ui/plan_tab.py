@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import QEvent, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QLinearGradient, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QMessageBox,
     QScrollArea,
     QSplitter,
@@ -23,15 +24,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..allocate import AllocationResult, EntryAllocation
+from .. import share_card
+from ..allocate import AllocationResult, EntryAllocation, coverage
 from ..calc import MAX_TALENT, TALENT_CAPS, ascension_phase, can_ascend, max_level
 from ..gamedata import GameData
 from ..i18n import N_, tr
 from ..readiness import Readiness
+from ..share_card import ShareCard
 from ..storage import PlanEntry, UserState, add_to_plan, new_entry, requirements_for
 from .common import (
     build_chips,
-    coverage,
     element_color,
     entry_object,
     entry_summary,
@@ -41,6 +43,7 @@ from .common import (
 )
 from .icons import IconStore, svg_icon, svg_pixmap
 from .pickers import pick_character, pick_weapon, stars
+from .share_dialog import ShareDialog
 from .theme import (
     ACCENT,
     ACCENT_2,
@@ -250,6 +253,7 @@ class PlanDelegate(QStyledItemDelegate):
 
 class PlanList(QListWidget):
     reordered = Signal()
+    menu_requested = Signal(str, QPoint)  # uid карточки под курсором, где открыть меню
 
     def __init__(self):
         super().__init__()
@@ -264,6 +268,10 @@ class PlanList(QListWidget):
     def dropEvent(self, event):
         super().dropEvent(event)
         self.reordered.emit()
+
+    def contextMenuEvent(self, event):
+        if (item := self.itemAt(event.pos())) is not None:
+            self.menu_requested.emit(item.data(UID), event.globalPos())
 
     def paintEvent(self, event):
         super().paintEvent(event)
@@ -312,6 +320,7 @@ class LevelRow:
 class EntryEditor(QWidget):
     changed = Signal()
     remove_requested = Signal()
+    share_requested = Signal()
 
     def __init__(self, gd: GameData, state: UserState, icons: IconStore):
         super().__init__()
@@ -366,6 +375,9 @@ class EntryEditor(QWidget):
         names.addWidget(self.summary)
         names.addStretch(1)
         row.addLayout(names, 1)
+        self.share_btn = button(tr("Поделиться"), "", svg_icon("share", TEXT))
+        self.share_btn.clicked.connect(self.share_requested.emit)
+        row.addWidget(self.share_btn, alignment=Qt.AlignmentFlag.AlignTop)
         remove = button("", "ghost", svg_icon("trash", MUTED), tr("Убрать из плана"))
         remove.clicked.connect(self.remove_requested.emit)
         row.addWidget(remove, alignment=Qt.AlignmentFlag.AlignTop)
@@ -697,6 +709,8 @@ class PlanTab(QWidget):
         self.down.clicked.connect(lambda: self._move(1))
         self.remove.clicked.connect(self._remove)
         self.editor.remove_requested.connect(self._remove)
+        self.editor.share_requested.connect(self.share)
+        self.list.menu_requested.connect(self._card_menu)
         QShortcut(QKeySequence.StandardKey.Delete, self.list, self._remove)
         self.list.currentItemChanged.connect(self._on_select)
         self.list.reordered.connect(self._on_reordered)
@@ -836,6 +850,28 @@ class PlanTab(QWidget):
         plan[row], plan[new] = plan[new], plan[row]
         self.rebuild(plan[new].uid)
         self.changed.emit()
+
+    def _card_menu(self, uid: str, pos: QPoint):
+        menu = QMenu(self)
+        menu.addAction(svg_icon("share", TEXT), tr("Поделиться картинкой")).triggered.connect(lambda: self.share(uid))
+        menu.exec(pos)
+        menu.deleteLater()
+
+    def share(self, uid: str | None = None):
+        """Окно «Поделиться» с карточкой цели (по умолчанию выбранной)."""
+        entry = self.state.entry(uid) if uid else self.current_entry()
+        if entry is not None:
+            self._show_share(self.share_card_for(entry.uid))
+
+    def share_card_for(self, uid: str) -> ShareCard:
+        entry = self.state.entry(uid)
+        alloc = share_card.allocation_for(self.gd, self.state, entry)
+        return share_card.build(self.gd, entry, alloc, entry_summary(self.gd, self.state, entry))
+
+    def _show_share(self, card: ShareCard):
+        dialog = ShareDialog(self, self.icons, card)
+        dialog.exec()
+        dialog.deleteLater()  # картинка 1600×900 не должна жить до закрытия программы
 
     def _remove(self):
         entry = self.current_entry()

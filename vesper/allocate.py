@@ -74,6 +74,16 @@ class EntryAllocation:
         return self.missing_count == 0
 
 
+def coverage(alloc: EntryAllocation | None) -> float:
+    """Доля обеспеченности цели: среднее по позициям (опыт - одна позиция)."""
+    if alloc is None:
+        return 0.0
+    parts = [min(1.0, (ln.from_stock + ln.crafted) / ln.need) for ln in alloc.lines if ln.need]
+    if alloc.exp and alloc.exp.need:
+        parts.append(min(1.0, alloc.exp.covered / alloc.exp.need))
+    return sum(parts) / len(parts) if parts else 1.0
+
+
 @dataclass
 class AllocationResult:
     entries: list[EntryAllocation]
