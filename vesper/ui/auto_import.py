@@ -67,7 +67,8 @@ class AutoImportPanel(QWidget):
 
 class Toast(QFrame):
     """Плашка внизу окна на несколько секунд. Дочерний виджет окна, а не отдельное окно: так она не
-    перехватывает фокус и уезжает вместе с окном. Клик закрывает её сразу."""
+    перехватывает фокус и уезжает вместе с окном. Клик закрывает её сразу. Живые пачки приходят, пока
+    человек в игре, поэтому в фоновом окне секунды пойдут, только когда в него вернутся."""
 
     def __init__(self, parent: QWidget, seconds: int = 6):
         super().__init__(parent)
@@ -97,7 +98,10 @@ class Toast(QFrame):
         self._place()
         self.show()
         self.raise_()
-        self._timer.start()
+        if self.isActiveWindow():
+            self._timer.start()
+        else:
+            self._timer.stop()  # прошлая плашка могла уже отсчитывать
 
     def _place(self) -> None:
         """По ширине текста, но не шире 560: длинная сводка переносится на вторую строку."""
@@ -116,6 +120,8 @@ class Toast(QFrame):
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:
         if event.type() == QEvent.Type.Resize and self.isVisible():
             self._place()
+        elif event.type() == QEvent.Type.WindowActivate and not self.isHidden() and not self._timer.isActive():
+            self._timer.start()
         return False
 
     def mousePressEvent(self, event):

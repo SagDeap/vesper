@@ -1,4 +1,5 @@
-"""Главное окно без экрана: собирается целиком, а заново построенный «Склад» знает, что склад живой.
+"""Главное окно без экрана: собирается целиком, заново построенный «Склад» знает, что склад живой,
+а плашка не исчезает, пока окно в фоне.
 Окно не показываем: UAC, сеть и проверка обновлений начинаются только при показе. Без PySide6 тест пропускается."""
 
 import os
@@ -50,6 +51,47 @@ class MainWindowTest(unittest.TestCase):
         win.auto_import.status = lambda: WatchStatus(LIVE, "склад живой")
         win.reload_data()  # «Обновить базу» строит страницы заново
         self.assertTrue(win.inventory.live_note.isVisibleTo(win.inventory))
+
+
+@unittest.skipIf(QApplication is None, "нет PySide6")
+class ToastTest(unittest.TestCase):
+    """Живые пачки приходят, пока человек в игре: плашка ждёт, когда он вернётся в окно."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_waits_for_the_window_before_counting_down(self):
+        from PySide6.QtWidgets import QWidget
+
+        from vesper.ui.auto_import import Toast
+
+        window = QWidget()  # не показано, значит не активно, как Vesper за игрой
+        self.addCleanup(window.deleteLater)
+        toast = Toast(window, seconds=0)
+        toast.show_message("По плану:", "Дилюк - хватает на взрыв до 5")
+        self.app.processEvents()
+        self.assertFalse(toast.isHidden(), "окно в фоне: плашку ещё никто не видел")
+        self.app.sendEvent(window, QEvent(QEvent.Type.WindowActivate))
+        self.app.processEvents()
+        self.assertTrue(toast.isHidden(), "вернулись в окно: время пошло")
+
+    def test_hides_by_itself_in_the_active_window(self):
+        from PySide6.QtWidgets import QWidget
+
+        from vesper.ui.auto_import import Toast
+
+        window = QWidget()
+        self.addCleanup(window.deleteLater)
+        toast = Toast(window, seconds=0)
+        window.show()
+        window.activateWindow()
+        self.app.processEvents()
+        if not window.isActiveWindow():
+            self.skipTest("платформа не делает окно активным")
+        toast.show_message("Обновлено из игры:", "мора +4 750")
+        self.app.processEvents()
+        self.assertTrue(toast.isHidden())
 
 
 if __name__ == "__main__":
